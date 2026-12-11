@@ -60,7 +60,7 @@ enum class WatermarkSize(val label: String, val factor: Float) {
 /**
  * App 設定，存在 SharedPreferences。
  * 保留天數預設 3 天，水印預設開啟、位置右上、標籤預設為空
- * （v3.0 起不再預設「#巡邏拍照」）、水印自動翻轉預設開啟，
+ * （v3.0 起不再預設標籤）、水印自動翻轉預設開啟，
  * 拍照比例預設 3:4，閃光燈預設關，拍照聲預設開（v3.2）。
  */
 class AppSettings(context: Context) {
@@ -86,10 +86,10 @@ class AppSettings(context: Context) {
         }
 
     /**
-     * 水印第二行標籤。v3.0 起預設為空（不再預設「#巡邏拍照」），
+     * 水印第二行標籤。v3.0 起預設為空（不再預設標籤），
      * 留空就不顯示第二行，只剩第一行日期時間。
-     * 遷移：手機上已存著舊預設「#巡邏拍照」時，第一次讀到就清掉
-     * （只遷移一次，之後使用者自己打「#巡邏拍照」不會再被清掉）。
+     * 遷移：手機上已存著舊預設標籤時，第一次讀到就清掉
+     * （只遷移一次，之後使用者自己打的標籤不會再被清掉）。
      */
     var watermarkLabel: String
         get() {
@@ -178,7 +178,7 @@ class AppSettings(context: Context) {
         set(value) { prefs.edit().putFloat(KEY_PREVIEW_WATERMARK_Y_LANDSCAPE, value).apply() }
 
     companion object {
-        /** v3.0 起預設標籤為空，不再預設「#巡邏拍照」。 */
+        /** v3.0 起預設標籤為空，不再預設標籤。 */
         const val DEFAULT_LABEL = ""
         /** v3.0 之前的預設標籤，遷移用：讀到它就視為空（見 migratedLabel）。 */
         const val OLD_DEFAULT_LABEL = "#巡邏拍照"
@@ -204,7 +204,7 @@ class AppSettings(context: Context) {
 
         /**
          * v3.0 標籤遷移（純函式，方便單元測試）：還沒遷移過、且存的值是
-         * 舊預設「#巡邏拍照」時回傳空字串；已遷移過（使用者自己打的）
+         * 舊預設標籤時回傳空字串；已遷移過（使用者自己打的）
          * 或存的值不是舊預設時回傳原值。
          */
         fun migratedLabel(stored: String?, alreadyMigrated: Boolean): String {

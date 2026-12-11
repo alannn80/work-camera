@@ -212,7 +212,7 @@ class CameraV32Test {
     @Test
     fun launcherIconUsesPickedIndustrialCamera() {
         // v3.2：啟動圖示換成阿源挑的 1 號（橘色鏡頭圈的工業風相機）。
-        // 黃黑警示條紋那張不用（阿源說圖示不要跟巡邏搭上邊）。
+        // 黃黑警示條紋那張不用。
         val fg = File("src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png")
         assertTrue("adaptive 前景必須是 432x432 PNG", fg.exists())
         val (fw, fh, _) = Png.read(fg)

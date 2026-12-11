@@ -7,8 +7,8 @@ import java.io.File
 
 /**
  * v3.0 回歸測試：鎖住阿源 2026-12-11 22:35 回報的兩個修復點——
- * 1. 預設標籤「#巡邏拍照」移除（預設為空；手機上已存的舊預設遷移清除，
- *    只遷移一次，之後使用者自己打「#巡邏拍照」不會再被清掉）；
+ * 1. 預設標籤移除（預設為空；手機上已存的舊預設遷移清除，
+ *    只遷移一次，之後使用者自己打的標籤不會再被清掉）；
  * 2. 相簿格子統一 1:1、縮圖置中裁切填滿（v2.9 只改間距不夠，縮圖按原始
  *    比例顯示還是留白）。
  * 測試在 app 模組目錄下執行。
@@ -24,7 +24,7 @@ class GalleryV30Test {
     @Test
     fun defaultLabelIsEmpty() {
         assertEquals(
-            "預設標籤必須是空（v3.0 起不再預設「#巡邏拍照」）",
+            "預設標籤必須是空（v3.0 起不再預設標籤）",
             "", AppSettings.DEFAULT_LABEL
         )
     }
@@ -91,7 +91,7 @@ class GalleryV30Test {
             src.contains("settings.watermarkLabel = watermarkLabel.trim()")
         )
         assertTrue(
-            "設定欄位不得再把「#巡邏拍照」當預設值顯示",
+            "設定欄位不得再把舊預設標籤當預設值顯示",
             !src.contains("placeholder = { Text(\"#巡邏拍照\") }")
         )
     }
