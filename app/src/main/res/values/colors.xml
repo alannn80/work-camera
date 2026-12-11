@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#1565C0</color>
+    <!-- v3.2：啟動圖示背景，跟 1 號圖底色一樣的深灰。
+         注意：不要改上面那個 ic_launcher_background（藍色），
+         它還被 themes.xml 拿去當狀態列顏色。
+         v3.3：底色改淺一點的鋼灰 #4A4B4F。舊的 #222124 在深色桌布上
+         幾乎看不見邊界，圖示看起來像邊邊透明的；改淺後在深色／淺色
+         桌布上都看得清楚是一個完整的方塊圖示。前景圖的底色同步改成
+         同一色，背景層和前景圖接起來沒有色差。 -->
+    <color name="ic_launcher_background_dark">#4A4B4F</color>
+</resources>

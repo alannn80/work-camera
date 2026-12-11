@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- v3.2：啟動圖示換成橘色鏡頭圈的工業風相機（阿源挑的 1 號）。
+         背景用跟圖底色一樣的深灰 #222124；前景是 432x432 PNG，
+         相機主體縮到安全區（中央 66dp 圓）內，任何形狀的遮罩都不會裁到主體。
+         注意：不要改 @color/ic_launcher_background，那個顏色還被
+         themes.xml 拿去當狀態列顏色，所以背景另外開一個專用顏色。 -->
+    <background android:drawable="@color/ic_launcher_background_dark" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

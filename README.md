@@ -1,0 +1,38 @@
+# 工作相機 Work Camera
+
+巡邏、工作拍照專用的 Android 相機 App。照片只存在 App 內部，不會出現在手機相簿；可以設定自動刪除天數，拍完的照片到期自動消失。
+
+## 功能
+
+- **照片只存 App 內部**：不寫入手機相簿、不進 DCIM，解除安裝會連照片一起刪除；要留的照片先分享出去
+- **自動刪除**：拍照後 1～7 天自動刪除（預設 3 天）
+- **時間水印**：照片壓上年月日、星期、時分秒，可自訂位置、文字、大小
+- **比例切換**：1:1、3:4、9:16，橫拍自動轉正
+- **變焦**：0.6x、1.0x、2.0x
+- **閃光燈**：關、開、常亮
+- **拍照聲**：可開關，音量一半；按拍照時螢幕會白閃一下（跟原生相機一樣）
+- **相簿**：多選分享到 LINE、多選刪除、儲存到手機相簿、大圖左右滑切換
+- **預覽水印**：即時顯示，可拖動固定位置，直版、橫版各記自己的位置
+
+## 安裝
+
+到 [Releases](../../releases) 下載最新版 APK 直接安裝（需允許安裝未知來源）。
+
+## 自行編譯
+
+- Android Studio（或命令列 Gradle 8.7）
+- JDK 17
+- minSdk 26、targetSdk 34、Kotlin + CameraX + Jetpack Compose
+
+```bash
+chmod +x gradlew
+./gradlew assembleDebug
+```
+
+編出來的 APK 在 `app/build/outputs/apk/debug/app-debug.apk`。
+
+> 註：`gradle/wrapper/gradle-wrapper.jar` 是二進位檔，未包含在倉庫裡；若 `./gradlew` 提示找不到它，可從 [Gradle 官方倉庫](https://github.com/gradle/gradle/tree/master/gradle/wrapper)下載，或直接用 Android Studio 開啟專案編譯。
+
+## 授權
+
+MIT License，詳見 [LICENSE](LICENSE)。
