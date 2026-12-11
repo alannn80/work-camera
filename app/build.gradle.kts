@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -34,6 +36,37 @@ android {
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
+
+    // 啟動圖示以 base64 文字檔保存在 tools/launcher-icons/，
+    // 編譯時自動解出到 build/generated-res/；若 src/main/res 已有同名 PNG 就不覆蓋。
+    sourceSets {
+        getByName("main") {
+            res.srcDirs("src/main/res", "build/generated-res")
+        }
+    }
+}
+
+tasks.register("decodeLauncherIcons") {
+    val iconsDir = rootProject.layout.projectDirectory.dir("tools/launcher-icons")
+    val outDir = layout.buildDirectory.dir("generated-res")
+    inputs.dir(iconsDir)
+    outputs.dir(outDir)
+    doLast {
+        val out = outDir.get().asFile
+        iconsDir.asFile.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".png.b64") }
+            .forEach { file ->
+                val rel = file.relativeTo(iconsDir.asFile).path.removeSuffix(".b64")
+                if (project.file("src/main/res/$rel").exists()) return@forEach
+                val target = out.resolve(rel)
+                target.parentFile.mkdirs()
+                target.writeBytes(Base64.getDecoder().decode(file.readText().trim()))
+            }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn("decodeLauncherIcons")
 }
 
 dependencies {

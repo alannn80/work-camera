@@ -31,7 +31,7 @@ chmod +x gradlew
 
 編出來的 APK 在 `app/build/outputs/apk/debug/app-debug.apk`。
 
-> 註：`gradle/wrapper/gradle-wrapper.jar` 是二進位檔，未包含在倉庫裡；若 `./gradlew` 提示找不到它，可從 [Gradle 官方倉庫](https://github.com/gradle/gradle/tree/master/gradle/wrapper)下載，或直接用 Android Studio 開啟專案編譯。
+> 註：啟動圖示以 base64 文字檔保存在 `tools/launcher-icons/`，編譯時會自動解出，不用手動放 PNG；`gradle/wrapper/gradle-wrapper.jar` 是二進位檔，未包含在倉庫裡，若 `./gradlew` 提示找不到它，可從 [Gradle 官方倉庫](https://github.com/gradle/gradle/tree/master/gradle/wrapper)下載，或直接用 Android Studio 開啟專案編譯。
 
 ## 授權
 
