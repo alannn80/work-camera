@@ -11,7 +11,10 @@ import java.io.File
  *    離開相機畫面（切相簿／開設定／離開 App）必須清除，
  *    恢復手機原本的自動鎖定，不能整個 App 都常亮。
  * 2. 手機自動調整亮度時，相機畫面也會跟著暗：
- *    相機畫面顯示期間把 window 亮度固定在 0.9，
+ *    v3.6 原本固定亮度 0.9，阿源覺得太亮，v3.7 改為
+ *    光線感應器自動亮度＋下限 0.5，v3.8 下限改 0.4 且
+ *    整個 App 套用，v3.9 下限再降到 0.3
+ *    （見 CameraV37Test、CameraV38Test、CameraV39Test）；
  *    離開時還原成系統預設（BRIGHTNESS_OVERRIDE_NONE），不能殘留。
  * 3. 相簿網格直向由 3 欄改 4 欄，橫向維持 5 欄，
  *    間距維持 2dp、縮圖 ContentScale.Crop 不變。
@@ -34,7 +37,7 @@ class CameraV36Test {
             main.contains("DisposableEffect(screen, showSettings)")
         )
         assertTrue(
-            "只有相機畫面且設定沒打開時才套用常亮與固定亮度",
+            "只有相機畫面且設定沒打開時才套用常亮",
             main.contains("if (screen == Screen.Camera && !showSettings)")
         )
         assertTrue(
@@ -55,25 +58,33 @@ class CameraV36Test {
 
     @Test
     fun cameraBrightnessFixedAndRestored() {
+        // v3.7 取代 v3.6 固定 0.9，v3.8 下限改 0.4 且整個 App
+        // 套用，v3.9 下限再降到 0.3：初始亮度先設下限 0.3，
+        // 之後由光線感應器自動調整
+        // （細節見 CameraV37Test、CameraV38Test、CameraV39Test）。
         val main = read("src/main/java/com/workcamera/MainActivity.kt")
         assertTrue(
-            "相機畫面亮度必須固定在 0.9，不受系統自動亮度干擾",
-            main.contains("screenBrightness = 0.9f")
+            "初始亮度必須先設下限 0.3",
+            main.contains("screenBrightness = 0.3f")
+        )
+        assertTrue(
+            "不能再殘留 v3.6 固定亮度 0.9",
+            !main.contains("screenBrightness = 0.9f")
         )
         val disposeAt = main.indexOf("onDispose {")
         assertTrue("找不到 onDispose 還原區塊", disposeAt >= 0)
         val disposeBlock = main.substring(disposeAt)
         assertTrue(
-            "離開相機畫面必須把亮度還原成系統預設，不能殘留",
+            "離開 App 必須把亮度還原成系統預設，不能殘留",
             disposeBlock.contains("BRIGHTNESS_OVERRIDE_NONE")
         )
-        // 固定亮度只能在相機畫面套用：套用點必須在相機判斷之後、
-        // onDispose 還原區塊之前。
-        val gateAt = main.indexOf("if (screen == Screen.Camera && !showSettings)")
-        val applyAt = main.indexOf("screenBrightness = 0.9f")
+        // v3.8 亮度整個 App 套用：初始亮度在 DisposableEffect(Unit)
+        // 內套用，不綁相機畫面判斷。
+        val unitAt = main.indexOf("DisposableEffect(Unit)")
+        val applyAt = main.indexOf("screenBrightness = 0.3f")
         assertTrue(
-            "固定亮度必須在相機畫面判斷內套用",
-            gateAt >= 0 && applyAt > gateAt && applyAt < disposeAt
+            "初始亮度必須在 DisposableEffect(Unit) 內套用",
+            unitAt >= 0 && applyAt > unitAt
         )
     }
 
@@ -95,12 +106,13 @@ class CameraV36Test {
     }
 
     @Test
-    fun versionIs36() {
+    fun versionIs40() {
+        // v3.9 已取代 v3.6 版號。
         val gradle = read("build.gradle.kts")
-        assertTrue("versionCode 必須是 27", gradle.contains("versionCode = 27"))
+        assertTrue("versionCode 必須是 31", gradle.contains("versionCode = 31"))
         assertTrue(
-            "versionName 必須是 3.6",
-            gradle.contains("versionName = \"3.6\"")
+            "versionName 必須是 4.0",
+            gradle.contains("versionName = \"4.0\"")
         )
     }
 }

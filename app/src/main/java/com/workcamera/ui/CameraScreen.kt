@@ -1085,14 +1085,15 @@ fun CameraScreen(
             }
         }
     }
-        // v3.2：拍照白閃遮罩（原生相機的視覺回饋），疊在最上層、
+        // v3.2：拍照閃爍遮罩（原生相機的視覺回饋），疊在最上層、
         // 蓋住整個畫面（含控制列）。alpha 是 0 時不畫；遮罩沒有
         // clickable，不會吃掉觸摸、不擋操作、不影響拍照和存檔。
+        // v3.7：阿源要求白閃改黑閃，夜間拍照比較不刺眼。
         if (flashAlpha.value > 0f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.White.copy(alpha = flashAlpha.value))
+                    .background(Color.Black.copy(alpha = flashAlpha.value))
             )
         }
     }

@@ -13,8 +13,8 @@ android {
         applicationId = "com.workcamera"
         minSdk = 26
         targetSdk = 34
-        versionCode = 27
-        versionName = "3.6"
+        versionCode = 31
+        versionName = "4.0"
     }
 
     buildTypes {

@@ -10,7 +10,8 @@ import kotlin.math.abs
  * v3.2 回歸測試：鎖住阿源 2026-12-12 凌晨回報的兩個小要求——
  * 1. 拍照聲加開關、聲音調小一點（MediaActionSound 固定最大聲太吵，
  *    改 SoundPool 播系統快門音效、音量一半，設定裡可關）；
- * 2. 按拍照時螢幕白閃一下（原生相機的視覺回饋，全螢幕白遮罩快閃）。
+ * 2. 按拍照時螢幕閃一下（原生相機的視覺回饋，全螢幕遮罩快閃；
+ *    v3.2 原為閃爍，v3.7 阿源要求改黑閃，見 CameraV37Test）。
  * 測試在 app 模組目錄下執行。
  */
 class CameraV32Test {
@@ -81,37 +82,37 @@ class CameraV32Test {
     fun shutterFlashOverlayExists() {
         val src = read("src/main/java/com/workcamera/ui/CameraScreen.kt")
         assertTrue(
-            "白閃必須用 Animatable 控制透明度",
+            "閃爍必須用 Animatable 控制透明度",
             src.contains("Animatable(0f)") && src.contains("flashAlpha")
         )
         assertTrue(
-            "白閃淡出必須約 100–150 毫秒",
+            "閃爍淡出必須約 100–150 毫秒",
             src.contains("tween(140)")
         )
         assertTrue(
-            "白閃必須是全螢幕白色遮罩",
-            src.contains("Color.White.copy(alpha = flashAlpha.value)")
+            "閃爍必須是全螢幕黑色遮罩（v3.7 黑閃）",
+            src.contains("Color.Black.copy(alpha = flashAlpha.value)")
         )
         assertTrue(
-            "白閃遮罩必須疊在版面最上層（直向橫向共用一層）",
-            src.contains("拍照白閃遮罩")
+            "閃爍遮罩必須疊在版面最上層（直向橫向共用一層）",
+            src.contains("拍照閃爍遮罩")
         )
         assertTrue(
-            "按下拍照鍵就要立刻觸發白閃（不等存檔完成）",
+            "按下拍照鍵就要立刻觸發閃爍（不等存檔完成）",
             src.contains("triggerFlash()")
         )
         val takePhotoStart = src.indexOf("val takePhoto")
         val takePictureAt = src.indexOf("capture.takePicture(", takePhotoStart)
         val triggerAt = src.indexOf("triggerFlash()", takePhotoStart)
         assertTrue(
-            "白閃觸發必須在拍照流程裡、按下拍照鍵的瞬間（takePicture 之前）",
+            "閃爍觸發必須在拍照流程裡、按下拍照鍵的瞬間（takePicture 之前）",
             takePhotoStart >= 0 && triggerAt > takePhotoStart && triggerAt < takePictureAt
         )
         val overlayAt = src.indexOf("if (flashAlpha.value > 0f)")
-        assertTrue("白閃遮罩必須存在", overlayAt >= 0)
+        assertTrue("閃爍遮罩必須存在", overlayAt >= 0)
         val overlayBlock = src.substring(overlayAt, minOf(overlayAt + 400, src.length))
         assertTrue(
-            "白閃遮罩不得擋操作（不能有 clickable 吃掉觸摸）",
+            "閃爍遮罩不得擋操作（不能有 clickable 吃掉觸摸）",
             !overlayBlock.contains("clickable")
         )
     }

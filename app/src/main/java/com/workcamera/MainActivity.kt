@@ -1,6 +1,11 @@
 package com.workcamera
 
+import android.content.Context
 import android.content.res.Configuration
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -27,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +40,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import com.workcamera.ui.CameraScreen
 import com.workcamera.ui.GalleryScreen
 import com.workcamera.ui.SettingsDialog
+import kotlin.math.abs
 
 class MainActivity : ComponentActivity() {
 
@@ -52,30 +59,119 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var screen by remember { mutableStateOf(Screen.Camera) }
                 var showSettings by remember { mutableStateOf(false) }
-                // v3.6：相機畫面保持螢幕常亮＋固定亮度。
+                // v3.6：相機畫面保持螢幕常亮；v3.7 亮度改為自動＋下限；
+                // v3.8 下限 0.5 改 0.4，亮度改為整個 App 都套用；
+                // v3.9 下限再降到 0.3，曲線放緩、平滑加強。
                 // 阿源回報：手機自動螢幕鎖定時間到，相機也會被關掉；
                 // 手機自動調整亮度時，相機畫面也會跟著暗。
-                // 修法：只有「相機畫面顯示中且設定沒打開」時，
-                // 才加 FLAG_KEEP_SCREEN_ON（不觸發自動鎖定），並把
-                // window 亮度固定在 0.9（夠亮看得清預覽、又不刺眼，
-                // 不受系統自動亮度干擾）。切到相簿、打開設定、或
-                // 離開 App 時，DisposableEffect 的 onDispose 一定會
-                // 清除常亮旗標、把亮度還原成系統預設
-                // （BRIGHTNESS_OVERRIDE_NONE），不殘留、不影響其他畫面。
+                // v3.6 修法是固定亮度 0.9，但阿源覺得太亮，
+                // v3.7 改成用光線感應器跟著環境光自動調整、下限 0.5，
+                // 試用後還是偏亮，v3.8 下限降到 0.4
+                // （換算見 BrightnessPolicy.brightnessForLux）。
+                // 另外阿源回報切到相簿亮度就降了：v3.7 亮度只套用在
+                // 相機畫面，切相簿就還原系統亮度、夜間變暗；
+                // v3.8 改為整個 App 前景期間都套用亮度政策，
+                // 相機、相簿、設定打開時都維持，離開 App 才還原。
+                // v3.8 試用後阿源回報切到相簿／相片時反而更亮，
+                // 夜間整體還是太亮：v3.9 下限降到 0.3、曲線放緩，
+                // 平滑係數也調小，切畫面或移動手機時亮度
+                // 不會被環境光突然拉高。
+                // 阿源並要求相簿亮度跟相機畫面完全一樣：v3.9 起
+                // 光線感應器只在相機畫面顯示且設定未打開時才更新
+                // 亮度；切到相簿（或設定打開）凍結在切換前最後的
+                // 亮度值，不再依感應器更新、也不還原系統亮度，
+                // 回到相機畫面才恢復感應器更新。
+                // 常亮旗標維持原行為：只有「相機畫面顯示中且設定
+                // 沒打開」時才加 FLAG_KEEP_SCREEN_ON（不觸發自動鎖定），
+                // 切到相簿、打開設定就清除，恢復自動鎖定。
                 DisposableEffect(screen, showSettings) {
                     val window = this@MainActivity.window
                     if (screen == Screen.Camera && !showSettings) {
                         window.addFlags(
                             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                         )
-                        window.attributes = window.attributes.apply {
-                            screenBrightness = 0.9f
-                        }
                     }
                     onDispose {
                         window.clearFlags(
                             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                         )
+                    }
+                }
+                // v3.8：亮度政策整個 App 套用，不綁畫面。
+                // DisposableEffect(Unit) 只在進 App 時註冊一次光線
+                // 感應器，onDispose（離開 App／Activity 銷毀）才解除
+                // 監聽並把亮度還原成系統預設
+                // （BRIGHTNESS_OVERRIDE_NONE），不殘留、不影響其他 App。
+                // v3.9：下限降到 0.3，平滑係數 0.25 改 0.15，
+                // 反應慢一點，切畫面／移動手機時亮度不會突然拉高。
+                // 感應器維持全 App 一次註冊，但 listener 只在相機
+                // 畫面且設定未打開時才套用新亮度；切到相簿／開設定
+                // 就凍結在最後的亮度值，相簿跟相機完全一樣亮。
+                // 用 rememberUpdatedState 讓 listener 讀到最新畫面狀態。
+                val screenState = rememberUpdatedState(screen)
+                val showSettingsState = rememberUpdatedState(showSettings)
+                DisposableEffect(Unit) {
+                    val window = this@MainActivity.window
+                    // 初始先設下限 0.3，等感應器讀數進來再往上調；
+                    // 裝置沒有光線感應器時就固定在 0.3。
+                    window.attributes = window.attributes.apply {
+                        screenBrightness = 0.3f
+                    }
+                    val sensorManager = this@MainActivity
+                        .getSystemService(Context.SENSOR_SERVICE)
+                        as? SensorManager
+                    val lightSensor =
+                        sensorManager?.getDefaultSensor(Sensor.TYPE_LIGHT)
+                    var lightListener: SensorEventListener? = null
+                    if (lightSensor != null) {
+                        // 指數移動平均平滑，避免亮度跳動；
+                        // v3.9 係數 0.25 改 0.15，反應慢一點，
+                        // 切畫面／移動手機時不會被環境光突然拉高；
+                        // 變化小於 0.01 不更新 window。
+                        var smoothed = 0.3f
+                        var applied = 0.3f
+                        lightListener = object : SensorEventListener {
+                            override fun onSensorChanged(
+                                event: SensorEvent
+                            ) {
+                                // v3.9：只在相機畫面且設定未打開時
+                                // 更新亮度；切到相簿／開設定就凍結
+                                // 在最後的亮度值（平滑值也不動），
+                                // 回相機再從凍結值平滑接續，不跳亮。
+                                if (screenState.value != Screen.Camera ||
+                                    showSettingsState.value
+                                ) {
+                                    return
+                                }
+                                val lux = event.values.firstOrNull()
+                                    ?: return
+                                val target = brightnessForLux(lux)
+                                smoothed += (target - smoothed) * 0.15f
+                                if (abs(smoothed - applied) >= 0.01f) {
+                                    applied = smoothed
+                                    window.attributes =
+                                        window.attributes.apply {
+                                            screenBrightness = smoothed
+                                        }
+                                }
+                            }
+
+                            override fun onAccuracyChanged(
+                                sensor: Sensor?,
+                                accuracy: Int
+                            ) {
+                            }
+                        }
+                        sensorManager?.registerListener(
+                            lightListener,
+                            lightSensor,
+                            SensorManager.SENSOR_DELAY_NORMAL
+                        )
+                    }
+                    onDispose {
+                        lightListener?.let {
+                            sensorManager?.unregisterListener(it)
+                        }
                         window.attributes = window.attributes.apply {
                             screenBrightness =
                                 WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE

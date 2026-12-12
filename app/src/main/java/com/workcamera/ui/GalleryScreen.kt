@@ -152,16 +152,19 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
     BackHandler(enabled = !selecting) { onBackToCamera() }
 
     if (photos.isEmpty()) {
+        // v4.0：相簿背景改純黑（阿源覺得相簿畫面太亮，
+        // 夜間看淺色底刺眼），空相簿狀態也一樣黑底白字。
         // v2.4：橫向時左側有 MainActivity 的導覽列浮在內容上面（約 80dp 寬），
         // 內容要留左邊距，不然文字和按鈕會被蓋住。
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Color.Black)
                 .padding(start = if (isLandscape) 88.dp else 0.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("還沒有照片，回到相機拍一張吧")
+                Text("還沒有照片，回到相機拍一張吧", color = Color.LightGray)
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(onClick = onBackToCamera) { Text("回到相機") }
             }
@@ -169,11 +172,15 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
         return
     }
 
+    // v4.0：相簿背景改純黑——根容器先鋪黑底再留左邊距，
+    // 返回列、操作列、縮圖格間距、格子下方空白全是黑的，
+    // 不露出 MaterialTheme 預設淺色底；前景文字/圖示改白色系。
     // v2.4：橫向時左側導覽列浮在內容上面，整個相簿要往右讓 88dp，
     // 標題和第一欄縮圖才不會被蓋住（v2.3 實測標題被蓋、縮圖被切掉）。
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color.Black)
             .padding(start = if (isLandscape) 88.dp else 0.dp)
     ) {
         // 返回列：直向時 MainActivity 不再有底部導覽列，靠這顆回到相機
@@ -185,9 +192,17 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBackToCamera) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "回到相機")
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "回到相機",
+                    tint = Color.White
+                )
             }
-            Text(text = "相簿", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = "相簿",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White
+            )
         }
         if (selecting) {
             // v2.9：多選操作列改兩行——「分享／存到手機相簿／刪除」三顆按鈕
@@ -204,10 +219,16 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                 ) {
                     Text(
                         text = "已選 ${selected.size} 張",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White
                     )
                     Spacer(modifier = Modifier.weight(1f))
-                    TextButton(onClick = { exitSelection() }) {
+                    TextButton(
+                        onClick = { exitSelection() },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = Color.White
+                        )
+                    ) {
                         Text("取消")
                     }
                 }
@@ -242,7 +263,9 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error
+                            containerColor = MaterialTheme.colorScheme.error,
+                            // v4.0 黑底上確保刪除鈕文字是白的、看得清。
+                            contentColor = Color.White
                         )
                     ) {
                         Icon(Icons.Filled.Delete, contentDescription = null)
@@ -259,9 +282,15 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
             ) {
                 Text(
                     text = "共 ${photos.size} 張照片（只存在這個 App 裡，不會出現在手機相簿）",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    color = Color.LightGray
                 )
-                TextButton(onClick = { selecting = true }) {
+                TextButton(
+                    onClick = { selecting = true },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = Color.White
+                    )
+                ) {
                     Text("多選")
                 }
             }
