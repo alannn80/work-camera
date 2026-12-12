@@ -71,7 +71,8 @@ import java.util.Locale
 @Composable
 fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
     val context = LocalContext.current
-    // 橫向畫面比較寬，網格改 5 欄才不會每張圖被拉得太寬。
+    // v3.6：相簿網格直向改 4 欄（原本 3 欄）、橫向維持 5 欄。
+    // 橫向畫面比較寬，網格 5 欄才不會每張圖被拉得太寬。
     val isLandscape =
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var photos by remember { mutableStateOf<List<Photo>>(emptyList()) }
@@ -266,7 +267,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
             }
         }
         LazyVerticalGrid(
-            columns = GridCells.Fixed(if (isLandscape) 5 else 3),
+            columns = GridCells.Fixed(if (isLandscape) 5 else 4),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 2.dp),

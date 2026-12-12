@@ -55,8 +55,8 @@ class GalleryV29Test {
             !grid.contains("spacedBy(4.dp)")
         )
         assertTrue(
-            "橫向網格必須維持 5 欄、直向 3 欄（只改間距，不改欄數）",
-            src.contains("if (isLandscape) 5 else 3")
+            "橫向網格必須維持 5 欄、直向 4 欄（v3.6 由 3 欄改 4 欄）",
+            src.contains("if (isLandscape) 5 else 4")
         )
     }
 

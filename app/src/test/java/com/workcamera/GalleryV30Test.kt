@@ -77,8 +77,8 @@ class GalleryV30Test {
         // 間距維持 2dp、欄數不變
         assertTrue("相簿網格間距必須維持 2dp", src.contains("Arrangement.spacedBy(2.dp)"))
         assertTrue(
-            "橫向網格必須維持 5 欄、直向 3 欄",
-            src.contains("if (isLandscape) 5 else 3")
+            "橫向網格必須維持 5 欄、直向 4 欄（v3.6）",
+            src.contains("if (isLandscape) 5 else 4")
         )
     }
 

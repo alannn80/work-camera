@@ -2,6 +2,7 @@ package com.workcamera
 
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +23,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +52,36 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var screen by remember { mutableStateOf(Screen.Camera) }
                 var showSettings by remember { mutableStateOf(false) }
+                // v3.6：相機畫面保持螢幕常亮＋固定亮度。
+                // 阿源回報：手機自動螢幕鎖定時間到，相機也會被關掉；
+                // 手機自動調整亮度時，相機畫面也會跟著暗。
+                // 修法：只有「相機畫面顯示中且設定沒打開」時，
+                // 才加 FLAG_KEEP_SCREEN_ON（不觸發自動鎖定），並把
+                // window 亮度固定在 0.9（夠亮看得清預覽、又不刺眼，
+                // 不受系統自動亮度干擾）。切到相簿、打開設定、或
+                // 離開 App 時，DisposableEffect 的 onDispose 一定會
+                // 清除常亮旗標、把亮度還原成系統預設
+                // （BRIGHTNESS_OVERRIDE_NONE），不殘留、不影響其他畫面。
+                DisposableEffect(screen, showSettings) {
+                    val window = this@MainActivity.window
+                    if (screen == Screen.Camera && !showSettings) {
+                        window.addFlags(
+                            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                        )
+                        window.attributes = window.attributes.apply {
+                            screenBrightness = 0.9f
+                        }
+                    }
+                    onDispose {
+                        window.clearFlags(
+                            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                        )
+                        window.attributes = window.attributes.apply {
+                            screenBrightness =
+                                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        }
+                    }
+                }
                 // v1.8：相機畫面全螢幕，導覽列改成半透明白色浮在預覽上面。
                 // 直向不再留 TopBar＋底部導覽列佔空間，相機畫面自己帶浮動
                 // 控制列（設定＋比例＋閃光燈在上、縮圖／拍照／相簿在下），
