@@ -20,3 +20,6 @@ captures/
 # Built APK and icon drafts (source only in repo)
 work-camera.apk
 media-generation-*
+
+# Fixed signing key (local only, never commit)
+signing/

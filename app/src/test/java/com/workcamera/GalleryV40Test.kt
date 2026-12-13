@@ -98,12 +98,12 @@ class GalleryV40Test {
     }
 
     @Test
-    fun versionIs40() {
+    fun versionIs42() {
         val gradle = read("build.gradle.kts")
-        assertTrue("versionCode 必須是 31", gradle.contains("versionCode = 31"))
+        assertTrue("versionCode 必須是 33", gradle.contains("versionCode = 33"))
         assertTrue(
-            "versionName 必須是 4.0",
-            gradle.contains("versionName = \"4.0\"")
+            "versionName 必須是 4.2",
+            gradle.contains("versionName = \"4.2\"")
         )
     }
 }

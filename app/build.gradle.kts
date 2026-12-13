@@ -1,4 +1,6 @@
 import java.util.Base64
+import java.util.Properties
+import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
@@ -13,13 +15,42 @@ android {
         applicationId = "com.workcamera"
         minSdk = 26
         targetSdk = 34
-        versionCode = 31
-        versionName = "4.0"
+        versionCode = 33
+        versionName = "4.2"
+    }
+
+    // v4.2：固定簽名。之前用臨時測試簽名，每次編譯簽名都可能不一樣，
+    // 手機上必須先解除安裝才能裝新版。改用保存在 signing/ 的固定金鑰
+    // （不進 GitHub），之後每一版簽名都相同，可直接覆蓋安裝、
+    // 設定和照片都保留。沒有金鑰檔的環境（例如別人從 GitHub 下載
+    // 原始碼）自動退回預設測試簽名，照樣編得起來。
+    val keystorePropsFile = rootProject.file("signing/keystore.properties")
+    val keystoreProps = Properties()
+    if (keystorePropsFile.exists()) {
+        FileInputStream(keystorePropsFile).use { keystoreProps.load(it) }
+    }
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            create("fixed") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (keystorePropsFile.exists()) {
+                signingConfig = signingConfigs.getByName("fixed")
+            }
+        }
         release {
             isMinifyEnabled = false
+            if (keystorePropsFile.exists()) {
+                signingConfig = signingConfigs.getByName("fixed")
+            }
         }
     }
 

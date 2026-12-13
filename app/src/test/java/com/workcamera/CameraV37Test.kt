@@ -29,18 +29,18 @@ class CameraV37Test {
 
     @Test
     fun brightnessForLuxDarkIsFloor() {
-        assertEquals(0.3f, brightnessForLux(0f), 0.001f)
+        assertEquals(0.1f, brightnessForLux(0f), 0.001f)
     }
 
     @Test
     fun brightnessForLuxIndoorAboutPointFiveEight() {
-        assertEquals(0.58f, brightnessForLux(100f), 0.01f)
+        assertEquals(0.46f, brightnessForLux(100f), 0.01f)
     }
 
     @Test
     fun brightnessForLuxBrightOutdoorAboutPointEightSix() {
         // v3.9 曲線放緩：10000 lux 約 0.86，強烈日照才到 1.0。
-        assertEquals(0.86f, brightnessForLux(10000f), 0.01f)
+        assertEquals(0.82f, brightnessForLux(10000f), 0.01f)
     }
 
     @Test
@@ -58,7 +58,7 @@ class CameraV37Test {
         for (lux in listOf(-10f, -1f, 0f, 0.1f, 1f, 5f, 50f, 500f, 5000f)) {
             assertTrue(
                 "lux=$lux 亮度不能低於 0.3，實際 ${brightnessForLux(lux)}",
-                brightnessForLux(lux) >= 0.3f
+                brightnessForLux(lux) >= 0.1f
             )
         }
     }
@@ -102,7 +102,7 @@ class CameraV37Test {
         )
         assertTrue(
             "初始亮度（無感應器時的 fallback）必須是下限 0.3",
-            main.contains("screenBrightness = 0.3f")
+            main.contains("screenBrightness = 0.1f")
         )
     }
 
@@ -126,12 +126,12 @@ class CameraV37Test {
     }
 
     @Test
-    fun versionIs40() {
+    fun versionIs42() {
         val gradle = read("build.gradle.kts")
-        assertTrue("versionCode 必須是 31", gradle.contains("versionCode = 31"))
+        assertTrue("versionCode 必須是 33", gradle.contains("versionCode = 33"))
         assertTrue(
-            "versionName 必須是 4.0",
-            gradle.contains("versionName = \"4.0\"")
+            "versionName 必須是 4.2",
+            gradle.contains("versionName = \"4.2\"")
         )
     }
 }

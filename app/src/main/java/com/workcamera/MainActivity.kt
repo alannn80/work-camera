@@ -112,10 +112,10 @@ class MainActivity : ComponentActivity() {
                 val showSettingsState = rememberUpdatedState(showSettings)
                 DisposableEffect(Unit) {
                     val window = this@MainActivity.window
-                    // 初始先設下限 0.3，等感應器讀數進來再往上調；
-                    // 裝置沒有光線感應器時就固定在 0.3。
+                    // v4.1：初始先設下限 0.1，等感應器讀數進來再往上調；
+                    // 裝置沒有光線感應器時就固定在 0.1。
                     window.attributes = window.attributes.apply {
-                        screenBrightness = 0.3f
+                        screenBrightness = 0.1f
                     }
                     val sensorManager = this@MainActivity
                         .getSystemService(Context.SENSOR_SERVICE)
@@ -128,8 +128,8 @@ class MainActivity : ComponentActivity() {
                         // v3.9 係數 0.25 改 0.15，反應慢一點，
                         // 切畫面／移動手機時不會被環境光突然拉高；
                         // 變化小於 0.01 不更新 window。
-                        var smoothed = 0.3f
-                        var applied = 0.3f
+                        var smoothed = 0.1f
+                        var applied = 0.1f
                         lightListener = object : SensorEventListener {
                             override fun onSensorChanged(
                                 event: SensorEvent

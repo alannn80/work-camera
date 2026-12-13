@@ -65,7 +65,7 @@ class CameraV36Test {
         val main = read("src/main/java/com/workcamera/MainActivity.kt")
         assertTrue(
             "初始亮度必須先設下限 0.3",
-            main.contains("screenBrightness = 0.3f")
+            main.contains("screenBrightness = 0.1f")
         )
         assertTrue(
             "不能再殘留 v3.6 固定亮度 0.9",
@@ -81,7 +81,7 @@ class CameraV36Test {
         // v3.8 亮度整個 App 套用：初始亮度在 DisposableEffect(Unit)
         // 內套用，不綁相機畫面判斷。
         val unitAt = main.indexOf("DisposableEffect(Unit)")
-        val applyAt = main.indexOf("screenBrightness = 0.3f")
+        val applyAt = main.indexOf("screenBrightness = 0.1f")
         assertTrue(
             "初始亮度必須在 DisposableEffect(Unit) 內套用",
             unitAt >= 0 && applyAt > unitAt
@@ -106,13 +106,13 @@ class CameraV36Test {
     }
 
     @Test
-    fun versionIs40() {
+    fun versionIs42() {
         // v3.9 已取代 v3.6 版號。
         val gradle = read("build.gradle.kts")
-        assertTrue("versionCode 必須是 31", gradle.contains("versionCode = 31"))
+        assertTrue("versionCode 必須是 33", gradle.contains("versionCode = 33"))
         assertTrue(
-            "versionName 必須是 4.0",
-            gradle.contains("versionName = \"4.0\"")
+            "versionName 必須是 4.2",
+            gradle.contains("versionName = \"4.2\"")
         )
     }
 }

@@ -201,17 +201,18 @@ class CameraScreenStructureTest {
 
     @Test
     fun previewWatermarkFontIsHalfSize() {
-        // v1.9：橫向預覽水印字太大、幾乎佔滿預覽寬度，字體縮一半。
-        // 只縮預覽的，存檔照片上的水印大小不動。
+        // v1.9 曾把預覽水印字體縮一半（1.9%）；v4.1 用戶要求
+        // 預覽浮水印字體放大一倍，回到預覽寬的 3.8%。
+        // 只改預覽的，存檔照片上的水印大小不動。
         val src = source()
         val overlay = extractBlock(src, src.indexOf("fun WatermarkPreviewOverlay"))
         assertTrue(
-            "預覽水印字體必須是預覽寬的 1.9%（原 3.8% 的一半）",
-            overlay.contains("w * 0.019f")
+            "預覽水印字體必須是預覽寬的 3.8%（v4.1 放大一倍）",
+            overlay.contains("w * 0.038f")
         )
         assertTrue(
-            "預覽水印不得再用 3.8%（字太大）",
-            !overlay.contains("w * 0.038f")
+            "預覽水印不得再用 1.9%（v4.1 之前的舊大小）",
+            !overlay.contains("w * 0.019f * settings.watermarkSize.factor")
         )
     }
 
@@ -270,8 +271,8 @@ class CameraScreenStructureTest {
             overlay.contains("2f / 3f")
         )
         assertTrue(
-            "預覽水印字體基準仍是預覽寬的 1.9%（v1.9 縮一半的決定不變）",
-            overlay.contains("w * 0.019f")
+            "預覽水印字體基準是預覽寬的 3.8%（v4.1 放大一倍）",
+            overlay.contains("w * 0.038f")
         )
     }
 

@@ -85,10 +85,6 @@ fun SettingsDialog(settings: AppSettings, onDismiss: () -> Unit) {
                         onCheckedChange = { shutterSoundEnabled = it }
                     )
                 }
-                Text(
-                    text = "關掉就完全沒聲音；開著時音量約一半",
-                    modifier = Modifier.padding(top = 4.dp)
-                )
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

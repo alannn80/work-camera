@@ -707,7 +707,7 @@ fun CameraScreen(
         // 預覽水印：構圖時就看得到水印會壓在哪裡、長什麼樣子。
         // 格式跟存檔的一樣（第一行年月日＋星期＋時分秒、第二行標籤），
         // 位置固定在上面中間（v2.6 阿源指定），不再跟存檔水印的位置設定走。
-        // 字體大小是預覽寬的 1.9%：v1.8 之前跟存檔水印同比例（3.8%），
+        // 字體大小是預覽寬的 3.8%（v4.1 放大一倍，之前是 1.9%），
         // 在橫向預覽上字大到幾乎佔滿整個寬度（v1.9 依使用者回報縮一半）。
         // 存檔照片上的水印大小不動（仍是照片寬的 3.8%，見 Watermark.kt）。
         // v2.0：預覽水印也跟著水印大小設定走（小 2/3、中 1、大 4/3），
@@ -801,14 +801,14 @@ fun CameraScreen(
                 val topBar = if (isLandscape) 64.dp else 120.dp
                 (topBar + statusTop - barVertical).coerceAtLeast(0.dp)
             }
-            // v2.0：預覽水印字體 = 預覽寬的 1.9% × 尺寸檔倍率 × 橫向 2/3，
-            // 跟存檔水印同一套算法（存檔基準是照片寬的 3.8%，預覽維持 v1.9
-            // 縮一半的 1.9%）。v2.2：「預覽寬」改成照片顯示範圍的寬
+            // v4.1：預覽水印字體放大一倍，= 預覽寬的 3.8% × 尺寸檔倍率
+            // × 橫向 2/3（v1.9 曾縮一半成 1.9%，用戶覺得太小改回來），
+            // 跟存檔水印同一套基準。v2.2：「預覽寬」改成照片顯示範圍的寬
             // （之前是整個預覽區的寬），字體才跟照片上的比例一致。
             val w = displayWidth
             val landscapeFactor = if (isLandscape) 2f / 3f else 1f
             val textSize = with(LocalDensity.current) {
-                (w * 0.019f * settings.watermarkSize.factor * landscapeFactor).toSp()
+                (w * 0.038f * settings.watermarkSize.factor * landscapeFactor).toSp()
             }
             val pad = w * 0.023f
             val margin = w * 0.019f
@@ -937,6 +937,9 @@ fun CameraScreen(
                                 text = line,
                                 color = Color.Yellow,
                                 fontSize = textSize,
+                                // v4.1：上下兩行拉近，行高壓到字體的 1.05 倍
+                                // （預設行高比較鬆，兩行之間空一大截）。
+                                lineHeight = textSize * 1.05f,
                                 fontWeight = FontWeight.Bold
                             )
                         }

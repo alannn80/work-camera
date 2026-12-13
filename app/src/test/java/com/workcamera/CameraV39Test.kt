@@ -33,23 +33,23 @@ class CameraV39Test {
 
     @Test
     fun brightnessForLuxDarkIsFloorPointThree() {
-        assertEquals(0.3f, brightnessForLux(0f), 0.001f)
+        assertEquals(0.1f, brightnessForLux(0f), 0.001f)
     }
 
     @Test
     fun brightnessForLuxIndoorAboutPointFiveEight() {
-        assertEquals(0.58f, brightnessForLux(100f), 0.01f)
+        assertEquals(0.46f, brightnessForLux(100f), 0.01f)
     }
 
     @Test
     fun brightnessForLuxThousandAboutPointSevenTwo() {
-        assertEquals(0.72f, brightnessForLux(1000f), 0.01f)
+        assertEquals(0.64f, brightnessForLux(1000f), 0.01f)
     }
 
     @Test
     fun brightnessForLuxOutdoorAboutPointEightSix() {
         // 曲線放緩：10000 lux 約 0.86，不再直接衝到最亮。
-        assertEquals(0.86f, brightnessForLux(10000f), 0.01f)
+        assertEquals(0.82f, brightnessForLux(10000f), 0.01f)
     }
 
     @Test
@@ -59,7 +59,7 @@ class CameraV39Test {
             20000f, 100000f, 1_000_000f, Float.MAX_VALUE
         )) {
             val b = brightnessForLux(lux)
-            assertTrue("lux=$lux 亮度不能低於 0.3，實際 $b", b >= 0.3f)
+            assertTrue("lux=$lux 亮度不能低於 0.3，實際 $b", b >= 0.1f)
             assertTrue("lux=$lux 亮度不能超過 1.0，實際 $b", b <= 1.0f)
         }
     }
@@ -70,7 +70,7 @@ class CameraV39Test {
         // 初始亮度與無感應器 fallback 是下限 0.3，不殘留舊下限。
         assertTrue(
             "初始亮度（無感應器時的 fallback）必須是下限 0.3",
-            main.contains("screenBrightness = 0.3f")
+            main.contains("screenBrightness = 0.1f")
         )
         assertTrue(
             "不能再殘留舊下限 0.5／0.4",
@@ -141,12 +141,12 @@ class CameraV39Test {
     }
 
     @Test
-    fun versionIs40() {
+    fun versionIs42() {
         val gradle = read("build.gradle.kts")
-        assertTrue("versionCode 必須是 31", gradle.contains("versionCode = 31"))
+        assertTrue("versionCode 必須是 33", gradle.contains("versionCode = 33"))
         assertTrue(
-            "versionName 必須是 4.0",
-            gradle.contains("versionName = \"4.0\"")
+            "versionName 必須是 4.2",
+            gradle.contains("versionName = \"4.2\"")
         )
     }
 }
