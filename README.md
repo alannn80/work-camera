@@ -2,6 +2,12 @@
 
 工作拍照專用的 Android 相機 App。照片只存在 App 內部，不會出現在手機相簿；可以設定自動刪除天數，拍完的照片到期自動消失。
 
+<p align="center">
+  <img src="docs/promo-1-camera.jpg" width="260" alt="相機畫面">
+  <img src="docs/promo-2-settings.jpg" width="260" alt="設定畫面">
+  <img src="docs/promo-3-album.jpg" width="260" alt="相簿畫面">
+</p>
+
 ## 功能
 
 - **照片只存 App 內部**：不寫入手機相簿、不進 DCIM，解除安裝會連照片一起刪除；要留的照片先分享出去
