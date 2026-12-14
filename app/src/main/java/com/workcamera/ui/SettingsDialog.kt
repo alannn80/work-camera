@@ -1,5 +1,8 @@
 package com.workcamera.ui
 
+import android.content.Intent
+import android.net.Uri
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -169,6 +172,20 @@ fun SettingsDialog(settings: AppSettings, onDismiss: () -> Unit) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("已儲存 ${photos.size} 張照片，共 ${"%.1f".format(totalMb)} MB")
                 Text("照片只存在這個 App 裡，不會出現在手機相簿")
+                Spacer(modifier = Modifier.height(16.dp))
+                // v4.4：設定底部加開源連結，點了用瀏覽器開 GitHub 倉庫。
+                TextButton(
+                    onClick = {
+                        context.startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://github.com/alannn80/work-camera")
+                            )
+                        )
+                    }
+                ) {
+                    Text("開源連結：github.com/alannn80/work-camera")
+                }
             }
         },
         confirmButton = {
