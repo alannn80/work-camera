@@ -59,16 +59,23 @@ fun SettingsDialog(settings: AppSettings, onDismiss: () -> Unit) {
                         .padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    for (days in 1..7) {
+                    // v4.3：最左邊加「不刪除」（0 天），選了照片不自動刪除。
+                    for (days in 0..7) {
                         FilterChip(
                             selected = retentionDays == days,
                             onClick = { retentionDays = days },
-                            label = { Text("${days}天") }
+                            label = {
+                                Text(if (days == 0) "不刪除" else "${days}天")
+                            }
                         )
                     }
                 }
                 Text(
-                    text = "超過天數的照片會自動刪除",
+                    text = if (retentionDays == 0) {
+                        "照片不會自動刪除，要自己手動刪"
+                    } else {
+                        "超過天數的照片會自動刪除"
+                    },
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 Spacer(modifier = Modifier.height(16.dp))

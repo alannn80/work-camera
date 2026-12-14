@@ -59,7 +59,7 @@ enum class WatermarkSize(val label: String, val factor: Float) {
 
 /**
  * App 設定，存在 SharedPreferences。
- * 保留天數預設 3 天，水印預設開啟、位置右上、標籤預設為空
+ * 保留天數預設 3 天（0 代表不刪除、照片不自動刪，v4.3 新增），水印預設開啟、位置右上、標籤預設為空
  * （v3.0 起不再預設標籤）、水印自動翻轉預設開啟，
  * 拍照比例預設 3:4，閃光燈預設關，拍照聲預設開（v3.2）。
  */
@@ -74,9 +74,9 @@ class AppSettings(context: Context) {
         }
 
     var retentionDays: Int
-        get() = prefs.getInt(KEY_RETENTION_DAYS, 3).coerceIn(1, 7)
+        get() = prefs.getInt(KEY_RETENTION_DAYS, 3).coerceIn(0, 7)
         set(value) {
-            prefs.edit().putInt(KEY_RETENTION_DAYS, value.coerceIn(1, 7)).apply()
+            prefs.edit().putInt(KEY_RETENTION_DAYS, value.coerceIn(0, 7)).apply()
         }
 
     var watermarkEnabled: Boolean

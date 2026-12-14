@@ -22,7 +22,7 @@ class GalleryV31Test {
     fun retentionDaysRowIsScrollableSoAllSevenDaysAreReachable() {
         val src = read("src/main/java/com/workcamera/ui/SettingsDialog.kt")
         // 七顆按鈕必須是 1..7 天
-        assertTrue("保留天數必須是 1..7 天", src.contains("for (days in 1..7)"))
+        assertTrue("保留天數必須是 0..7（0 是不刪除）", src.contains("for (days in 0..7)"))
         // 那一排必須可以左右滑動，5–7 天才點得到
         assertTrue(
             "保留天數那一排必須加 horizontalScroll，否則 5–7 天被切在對話框外面",

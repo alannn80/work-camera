@@ -15,8 +15,8 @@ android {
         applicationId = "com.workcamera"
         minSdk = 26
         targetSdk = 34
-        versionCode = 33
-        versionName = "4.2"
+        versionCode = 34
+        versionName = "4.3"
     }
 
     // v4.2：固定簽名。之前用臨時測試簽名，每次編譯簽名都可能不一樣，

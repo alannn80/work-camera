@@ -80,8 +80,12 @@ object PhotoStore {
         return count
     }
 
-    /** 刪除超過保留天數的照片，回傳刪除張數。 */
+    /**
+     * 刪除超過保留天數的照片，回傳刪除張數。
+     * v4.3：retentionDays 為 0 代表「不刪除」，直接不刪任何照片。
+     */
     fun deleteExpired(context: Context, retentionDays: Int): Int {
+        if (retentionDays <= 0) return 0
         val cutoff = System.currentTimeMillis() - retentionDays * 24L * 60 * 60 * 1000
         var count = 0
         for (photo in listPhotos(context)) {
