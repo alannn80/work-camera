@@ -36,7 +36,7 @@ class CameraV32Test {
         val dialog = read("src/main/java/com/workcamera/ui/SettingsDialog.kt")
         assertTrue(
             "設定頁必須有「拍照聲」開關",
-            dialog.contains("Text(\"拍照聲\")") && dialog.contains("Switch(")
+            dialog.contains("Text(I18n.tr(\"拍照聲\"))") && dialog.contains("Switch(")
         )
         assertTrue(
             "設定頁的拍照聲開關必須存回設定",
@@ -52,8 +52,8 @@ class CameraV32Test {
             sound.contains("SoundPool")
         )
         assertTrue(
-            "快門聲音量必須是 0.5f（原來的一半）",
-            sound.contains("const val VOLUME = 0.5f")
+            "快門聲音量必須是 0.7f（v4.5 鎖定 70%）",
+            sound.contains("const val VOLUME = 0.7f")
         )
         assertTrue(
             "必須播系統快門音效（原生相機那個「卡扎」，不用下載音檔）",

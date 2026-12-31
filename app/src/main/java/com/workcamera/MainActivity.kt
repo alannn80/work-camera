@@ -28,6 +28,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val settings = AppSettings(this)
+        // v4.5：介面語言（繁體中文／简体中文／English）
+        I18n.language = settings.language
 
         // 排程自動銷毀，並在啟動時先清一次過期照片
         CleanupWorker.schedule(this)
@@ -59,6 +62,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var screen by remember { mutableStateOf(Screen.Camera) }
                 var showSettings by remember { mutableStateOf(false) }
+                var language by remember { mutableStateOf(settings.language) }
                 // v3.6：相機畫面保持螢幕常亮；v3.7 亮度改為自動＋下限；
                 // v3.8 下限 0.5 改 0.4，亮度改為整個 App 都套用；
                 // v3.9 下限再降到 0.3，曲線放緩、平滑加強。
@@ -198,6 +202,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                key(language) {
                 if (isLandscape) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         content()
@@ -209,7 +214,7 @@ class MainActivity : ComponentActivity() {
                             contentColor = Color(0xFF212121),
                             header = {
                                 IconButton(onClick = { showSettings = true }) {
-                                    Icon(Icons.Filled.Settings, contentDescription = "設定")
+                                    Icon(Icons.Filled.Settings, contentDescription = I18n.tr("設定"))
                                 }
                             }
                         ) {
@@ -217,13 +222,13 @@ class MainActivity : ComponentActivity() {
                                 selected = screen == Screen.Camera,
                                 onClick = { screen = Screen.Camera },
                                 icon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },
-                                label = { Text("相機") }
+                                label = { Text(I18n.tr("相機")) }
                             )
                             NavigationRailItem(
                                 selected = screen == Screen.Gallery,
                                 onClick = { screen = Screen.Gallery },
                                 icon = { Icon(Icons.Filled.PhotoLibrary, contentDescription = null) },
-                                label = { Text("相簿") }
+                                label = { Text(I18n.tr("相簿")) }
                             )
                         }
                     }
@@ -231,8 +236,13 @@ class MainActivity : ComponentActivity() {
                     // 直向：內容全螢幕（相機畫面自己帶浮動控制列；相簿自帶返回列）
                     Box(modifier = Modifier.fillMaxSize()) { content() }
                 }
+                }
                 if (showSettings) {
-                    SettingsDialog(settings = settings, onDismiss = { showSettings = false })
+                    SettingsDialog(
+                        settings = settings,
+                        onDismiss = { showSettings = false },
+                        onSettingsChanged = { language = settings.language }
+                    )
                 }
             }
         }

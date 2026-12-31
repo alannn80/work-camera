@@ -73,7 +73,7 @@ class GalleryV29Test {
         )
         assertTrue(
             "檔名必須沿用原本照片檔名",
-            src.contains("MediaStore.Images.Media.DISPLAY_NAME, photo.file.name")
+            src.contains("MediaStore.MediaColumns.DISPLAY_NAME, photo.file.name")
         )
         assertTrue(
             "寫入類型必須是 image/jpeg",
@@ -104,11 +104,11 @@ class GalleryV29Test {
         val src = read("src/main/java/com/workcamera/ui/GalleryScreen.kt")
         assertTrue(
             "看大圖時必須有「儲存到手機相簿」按鈕",
-            src.contains("Text(\"儲存到手機相簿\")")
+            src.contains("Text(I18n.tr(\"儲存到手機相簿\"))")
         )
         assertTrue(
             "多選模式必須有「存到手機相簿」按鈕",
-            src.contains("Text(\"存到手機相簿\")")
+            src.contains("Text(I18n.tr(\"存到手機相簿\"))")
         )
         assertTrue(
             "單張存檔必須走 PhotoStore.saveToPhoneAlbum" +

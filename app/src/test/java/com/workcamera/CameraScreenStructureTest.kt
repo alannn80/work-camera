@@ -157,7 +157,7 @@ class CameraScreenStructureTest {
         )
         assertTrue(
             "綁定 effect 仍須以選的比例為 key（比例改變才重綁）",
-            src.contains("LaunchedEffect(aspectRatio, flashMode, previewView, hasPermission)")
+            src.contains("LaunchedEffect(aspectRatio, flashMode, previewView, hasPermission, videoMode)")
         )
         assertTrue(
             "顯示旋轉改變必須直接改 ImageCapture 的 targetRotation（不用重綁的路徑）",

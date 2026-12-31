@@ -2,6 +2,9 @@ package com.workcamera
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.SoundPool
@@ -42,10 +45,53 @@ import kotlin.random.Random
  */
 class ShutterSound(context: Context) {
 
+    private val appContext: Context = context.applicationContext
+    private val audioManager: AudioManager? =
+        appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val mainHandler = Handler(Looper.getMainLooper())
+    /** v4.5 音量鎖定：播放前暫存的媒體音量，播完還原（-1＝沒在鎖定中）。 */
+    @Volatile private var savedStreamVolume: Int = -1
+    private var restoreVolumeRunnable: Runnable? = null
+
+    /**
+     * v4.5：把媒體串流音量暫時拉到最大（鎖定），400ms 後還原成原本的。
+     * 連按拍照時只記第一次的原音量、還原時間往後延，不會把音量留在最大。
+     */
+    private fun lockVolumeToMax() {
+        val am = audioManager ?: return
+        try {
+            if (savedStreamVolume < 0) {
+                savedStreamVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            }
+            am.setStreamVolume(
+                AudioManager.STREAM_MUSIC,
+                am.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+                0
+            )
+            restoreVolumeRunnable?.let { mainHandler.removeCallbacks(it) }
+            val restore = Runnable {
+                val saved = savedStreamVolume
+                savedStreamVolume = -1
+                if (saved >= 0) {
+                    try {
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, saved, 0)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            restoreVolumeRunnable = restore
+            mainHandler.postDelayed(restore, 400)
+        } catch (_: Exception) {
+            // 拉音量失敗就照原本音量播，不影響拍照。
+        }
+    }
+
     companion object {
         private const val TAG = "ShutterSound"
-        /** 快門聲音量：比舊的固定最大聲小一半。 */
-        const val VOLUME = 0.5f
+        /** v4.5 快門聲音量：固定 70%（鎖定），不受手機媒體音量影響。
+         * 播放前先把媒體串流音量暫時拉到最大、播完還原，
+         * 再以 VOLUME=0.7 播放，實際音量永遠是 70%。 */
+        const val VOLUME = 0.7f
         /** 系統快門音效（原生相機用的就是這個檔案）。 */
         const val SYSTEM_SHUTTER_PATH = "/system/media/audio/ui/camera_click.ogg"
         /** 合成音效寫成的 WAV 檔名（放 App 快取，預載進 SoundPool 用）。 */
@@ -172,7 +218,7 @@ class ShutterSound(context: Context) {
             // 系統音效不在或播失敗時保證還有聲音。
             try {
                 val wavFile = File(context.cacheDir, SYNTH_WAV_NAME)
-                wavFile.writeBytes(buildClickWav(44100, VOLUME))
+                wavFile.writeBytes(buildClickWav(44100, 1f))
                 synthSoundId = soundPool.load(wavFile.absolutePath, 1)
                 if (synthSoundId == 0) Log.w(TAG, "合成音效 load 失敗（回傳 0）")
             } catch (e: Exception) {
@@ -191,6 +237,9 @@ class ShutterSound(context: Context) {
         // v3.3：快門聲整段包住，任何錯誤（包含 Error）都不能讓 App 閃退；
         // 沒聲音就沒聲音，拍照流程照走。
         if (released) return
+        // v4.5：音量鎖定 70%——先把媒體音量拉到最大再以 0.7 播放，
+        // 手機音量開多大都不影響快門聲大小，播完自動還原。
+        lockVolumeToMax()
         try {
             if (soundPool != null && soundId != 0 && loadedIds.contains(soundId)) {
                 val streamId = soundPool.play(soundId, VOLUME, VOLUME, 1, 0, 1f)

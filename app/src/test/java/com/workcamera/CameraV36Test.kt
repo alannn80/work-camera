@@ -109,10 +109,10 @@ class CameraV36Test {
     fun versionIs44() {
         // v3.9 已取代 v3.6 版號。
         val gradle = read("build.gradle.kts")
-        assertTrue("versionCode 必須是 35", gradle.contains("versionCode = 35"))
+        assertTrue("versionCode 必須是 41", gradle.contains("versionCode = 41"))
         assertTrue(
-            "versionName 必須是 4.4",
-            gradle.contains("versionName = \"4.4\"")
+            "versionName 必須是 4.5.5",
+            gradle.contains("versionName = \"4.5.5\"")
         )
     }
 }

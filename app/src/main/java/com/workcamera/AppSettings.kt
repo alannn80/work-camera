@@ -57,6 +57,20 @@ enum class WatermarkSize(val label: String, val factor: Float) {
     }
 }
 
+/** v4.5.1 水印顏色：白／黃／綠／藍／紅，預設黃（原本的顏色）。 */
+enum class WatermarkColor(val label: String, val argb: Int) {
+    WHITE("白", 0xFFFFFFFF.toInt()),
+    YELLOW("黃", 0xFFFFFF00.toInt()),
+    GREEN("綠", 0xFF00FF00.toInt()),
+    BLUE("藍", 0xFF448AFF.toInt()),
+    RED("紅", 0xFFFF0000.toInt());
+
+    companion object {
+        fun fromName(name: String?): WatermarkColor =
+            values().find { it.name == name } ?: YELLOW
+    }
+}
+
 /**
  * App 設定，存在 SharedPreferences。
  * 保留天數預設 3 天（0 代表不刪除、照片不自動刪，v4.3 新增），水印預設開啟、位置右上、標籤預設為空
@@ -126,10 +140,31 @@ class AppSettings(context: Context) {
             prefs.edit().putString(KEY_WATERMARK_SIZE, value.name).apply()
         }
 
+    /** v4.5.1：水印顏色，預設黃。 */
+    var watermarkColor: WatermarkColor
+        get() = WatermarkColor.fromName(prefs.getString(KEY_WATERMARK_COLOR, null))
+        set(value) {
+            prefs.edit().putString(KEY_WATERMARK_COLOR, value.name).apply()
+        }
+
     var aspectRatio: AspectRatio
         get() = AspectRatio.fromName(prefs.getString(KEY_ASPECT_RATIO, null))
         set(value) {
             prefs.edit().putString(KEY_ASPECT_RATIO, value.name).apply()
+        }
+
+    /** v4.5：介面語言（繁體中文／简体中文／English），預設繁體中文。 */
+    var language: AppLanguage
+        get() = AppLanguage.fromName(prefs.getString(KEY_LANGUAGE, null))
+        set(value) {
+            prefs.edit().putString(KEY_LANGUAGE, value.name).apply()
+        }
+
+    /** v4.5：定位開關，預設關。開啟後拍照把 GPS 座標加進水印並寫入 EXIF。 */
+    var locationEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOCATION, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_LOCATION, value).apply()
         }
 
     var flashMode: FlashMode
@@ -192,8 +227,11 @@ class AppSettings(context: Context) {
         private const val KEY_WATERMARK_POSITION = "watermark_position"
         private const val KEY_WATERMARK_AUTO_ROTATE = "watermark_auto_rotate"
         private const val KEY_WATERMARK_SIZE = "watermark_size"
+        private const val KEY_WATERMARK_COLOR = "watermark_color"
         private const val KEY_ASPECT_RATIO = "aspect_ratio"
         private const val KEY_FLASH_MODE = "flash_mode"
+        private const val KEY_LANGUAGE = "app_language"
+        private const val KEY_LOCATION = "location_enabled"
         private const val KEY_PREVIEW_WATERMARK_X = "preview_watermark_offset_x"
         private const val KEY_PREVIEW_WATERMARK_Y = "preview_watermark_offset_y"
         // v2.8：直版、橫版各一組拖動位置鍵。

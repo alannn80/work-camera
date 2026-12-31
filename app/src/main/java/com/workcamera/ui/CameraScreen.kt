@@ -8,6 +8,11 @@ import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.Geocoder
+import android.location.LocationManager
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Size
@@ -22,6 +27,14 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -94,6 +107,8 @@ import coil.compose.AsyncImage
 import com.workcamera.AppSettings
 import com.workcamera.AspectRatio
 import com.workcamera.FlashMode
+import com.workcamera.I18n
+import com.workcamera.VideoWatermark
 import com.workcamera.PhotoRotation
 import com.workcamera.PhotoStore
 import com.workcamera.ShutterSound
@@ -152,7 +167,7 @@ fun CameraScreen(
     ) { granted ->
         hasPermission = granted
         if (!granted) {
-            Toast.makeText(context, "需要相機權限才能拍照", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, I18n.tr("需要相機權限才能拍照"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -162,6 +177,131 @@ fun CameraScreen(
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
     var lastPhoto by remember { mutableStateOf<File?>(null) }
+
+    // ---- v4.5 錄影：拍照／錄影模式切換 ----
+    var videoMode by remember { mutableStateOf(false) }
+    var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    var isRecording by remember { mutableStateOf(false) }
+    var recordSeconds by remember { mutableStateOf(0) }
+    var hasAudioPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasAudioPermission = granted
+        if (!granted) {
+            Toast.makeText(
+                context,
+                I18n.tr("需要麥克風權限才能錄聲音，已改為無聲錄影"),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    // ---- v4.5 定位：設定裡可開關（預設關）----
+    // 開啟後持續更新座標，預覽水印多一行座標，拍照時壓進水印並寫 EXIF。
+    var locationOn by remember { mutableStateOf(settings.locationEnabled) }
+    var currentLocation by remember { mutableStateOf<Location?>(null) }
+    // v4.5：定位位置（地址），顯示在水印下面那一行；查不到地址就用座標。
+    var currentAddress by remember { mutableStateOf<String?>(null) }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(
+                context, I18n.tr("需要定位權限才能加座標"), Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+    // 設定關掉對話框後回到相機，同步定位開關狀態（每秒檢查一次）。
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            if (locationOn != settings.locationEnabled) {
+                locationOn = settings.locationEnabled
+            }
+        }
+    }
+    DisposableEffect(locationOn) {
+        if (!locationOn) {
+            currentLocation = null
+            return@DisposableEffect onDispose { }
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            return@DisposableEffect onDispose { }
+        }
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                currentLocation = location
+            }
+            @Deprecated("deprecated in API 29")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+        try {
+            // 先用最後已知位置墊著，再持續更新。
+            val last = listOf(
+                LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER
+            ).mapNotNull { provider ->
+                try { manager?.getLastKnownLocation(provider) } catch (_: Exception) { null }
+            }.maxByOrNull { it.time }
+            if (last != null) currentLocation = last
+            for (provider in listOf(
+                LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER
+            )) {
+                try {
+                    manager?.requestLocationUpdates(provider, 2000L, 1f, listener)
+                } catch (_: Exception) {
+                }
+            }
+        } catch (_: Exception) {
+        }
+        onDispose {
+            try { manager?.removeUpdates(listener) } catch (_: Exception) { }
+        }
+    }
+    // 座標換地址（背景執行緒查 Geocoder，位置變動才查）。
+    var lastGeocodedLocation by remember { mutableStateOf<Location?>(null) }
+    LaunchedEffect(currentLocation) {
+        val loc = currentLocation ?: return@LaunchedEffect
+        // 移動不到 50 公尺不重查地址，省電也避免 Geocoder 被打爆。
+        val last = lastGeocodedLocation
+        if (last != null && last.distanceTo(loc) < 50f && currentAddress != null) {
+            return@LaunchedEffect
+        }
+        lastGeocodedLocation = loc
+        cameraScope.launch(Dispatchers.IO) {
+            try {
+                @Suppress("DEPRECATION")
+                val addresses = Geocoder(context, I18n.language.locale)
+                    .getFromLocation(loc.latitude, loc.longitude, 1)
+                val address = addresses?.firstOrNull()?.getAddressLine(0)
+                if (!address.isNullOrBlank()) {
+                    launch(Dispatchers.Main) { currentAddress = address }
+                }
+            } catch (_: Exception) {
+                // 查不到地址就用座標顯示，不影響拍照。
+            }
+        }
+    }
+    fun locationLine(): String? {
+        if (!locationOn) return null
+        val loc = currentLocation ?: return I18n.tr("定位中…")
+        // 水印下面那一行是定位位置（地址）；地址還沒查到先顯示座標。
+        return currentAddress
+            ?: String.format(Locale.US, "%.6f, %.6f", loc.latitude, loc.longitude)
+    }
 
     // ---- v2.1 變焦：0.6x／1.0x／2.0x 三檔 ----
     // boundCamera 是綁定後回傳的 Camera，變焦範圍（min／max）從它的
@@ -225,6 +365,7 @@ fun CameraScreen(
     LaunchedEffect(displayRotation) {
         try {
             imageCapture?.targetRotation = displayRotation
+            videoCapture?.targetRotation = displayRotation
         } catch (_: Exception) {
             // 還沒綁定或不支援，忽略
         }
@@ -257,7 +398,7 @@ fun CameraScreen(
     // 預覽看到的跟拍出來的才一致，v2.2），ImageCapture 只設
     // setTargetResolution，兩個 use case 各用一種，絕對不混用。
     // 拍出來的照片一律再按選的比例置中裁切，保證輸出比例正確。
-    LaunchedEffect(aspectRatio, flashMode, previewView, hasPermission) {
+    LaunchedEffect(aspectRatio, flashMode, previewView, hasPermission, videoMode) {
         val view = previewView ?: return@LaunchedEffect
         if (!hasPermission) return@LaunchedEffect
         try {
@@ -298,21 +439,46 @@ fun CameraScreen(
             // 兩個 use case 各用一種，絕對不混用（v1.2 的教訓）。
             var cameraOrNull: Camera? = null
             var lastBindError: Exception? = null
-            for (candidateSize in candidateSizes + null) {
-                val capture = buildCapture(candidateSize)
-                imageCapture = capture
-                provider.unbindAll()
-                try {
-                    cameraOrNull = provider.bindToLifecycle(
-                        lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview,
-                        capture
+            if (videoMode) {
+                // v4.5 錄影模式：綁 Preview＋VideoCapture（Recorder），
+                // 畫質 FHD 優先、裝置不支援自動降 HD／SD。
+                val recorder = Recorder.Builder()
+                    .setQualitySelector(
+                        QualitySelector.fromOrderedList(
+                            listOf(Quality.FHD, Quality.HD, Quality.SD),
+                            FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                        )
                     )
-                    lastBindError = null
-                    break
-                } catch (e: Exception) {
-                    lastBindError = e
+                    .build()
+                val vc = VideoCapture.withOutput(recorder)
+                vc.targetRotation = displayRotation
+                videoCapture = vc
+                // v4.5.2：錄影水印改錄完後製燒入（見 VideoWatermark），
+                // 這裡只綁 Preview＋VideoCapture。
+                provider.unbindAll()
+                cameraOrNull = provider.bindToLifecycle(
+                    lifecycleOwner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    preview,
+                    vc
+                )
+            } else {
+                for (candidateSize in candidateSizes + null) {
+                    val capture = buildCapture(candidateSize)
+                    imageCapture = capture
+                    provider.unbindAll()
+                    try {
+                        cameraOrNull = provider.bindToLifecycle(
+                            lifecycleOwner,
+                            CameraSelector.DEFAULT_BACK_CAMERA,
+                            preview,
+                            capture
+                        )
+                        lastBindError = null
+                        break
+                    } catch (e: Exception) {
+                        lastBindError = e
+                    }
                 }
             }
             val camera: Camera = cameraOrNull
@@ -354,7 +520,7 @@ fun CameraScreen(
             if (e.message?.contains("left the composition") == true) {
                 // 作用域問題不是相機真的壞掉，不當成啟動失敗顯示
             } else {
-                Toast.makeText(context, "相機啟動失敗：${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, I18n.tr("相機啟動失敗：%s", e.message), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -384,10 +550,10 @@ fun CameraScreen(
     if (!hasPermission) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("需要相機權限才能使用工作相機")
+                Text(I18n.tr("需要相機權限才能使用工作相機"))
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                    Text("開啟相機權限")
+                    Text(I18n.tr("開啟相機權限"))
                 }
             }
         }
@@ -486,7 +652,13 @@ fun CameraScreen(
                                     deviceDegrees = deviceDegrees,
                                     // 水印大小檔位（v2.0）：存檔水印跟著設定走，
                                     // 橫向照片再小三分之一（見 Watermark.watermarkTextSize）。
-                                    watermarkSize = settings.watermarkSize
+                                    watermarkSize = settings.watermarkSize,
+                                    // v4.5 定位：開啟且有座標才壓座標行＋寫 EXIF。
+                                    watermarkColor = settings.watermarkColor,
+                                    locationLine = if (locationOn && currentLocation != null)
+                                        locationLine() else null,
+                                    gpsLat = if (locationOn) currentLocation?.latitude else null,
+                                    gpsLon = if (locationOn) currentLocation?.longitude else null
                                 )
                             } catch (_: Exception) {
                                 // 水印／裁切處理失敗：照片本身已存好，不影響，
@@ -501,13 +673,114 @@ fun CameraScreen(
 
                     override fun onError(exception: ImageCaptureException) {
                         isCapturing = false
-                        Toast.makeText(context, "拍照失敗：${exception.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, I18n.tr("拍照失敗：%s", exception.message), Toast.LENGTH_LONG).show()
                     }
                 }
             )
         } catch (e: Exception) {
             isCapturing = false
-            Toast.makeText(context, "拍照失敗：${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, I18n.tr("拍照失敗：%s", e.message), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // v4.5 錄影計時：錄影中每秒更新顯示秒數。
+    LaunchedEffect(isRecording) {
+        if (isRecording) {
+            recordSeconds = 0
+            while (true) {
+                delay(1000)
+                recordSeconds++
+            }
+        }
+    }
+
+    // v4.5：開始／停止錄影。影片存 App 內部相簿（跟照片同一個目錄），
+    // 有麥克風權限就收音、沒有就無聲錄影。錄影中切模式先停錄影。
+    fun toggleRecording() {
+        if (isRecording) {
+            try { activeRecording?.stop() } catch (_: Exception) { }
+            return
+        }
+        val vc = videoCapture ?: return
+        val videoFile = PhotoStore.newVideoFile(context)
+        val recordedAt = System.currentTimeMillis()
+        try {
+            var pending = vc.output.prepareRecording(
+                context,
+                FileOutputOptions.Builder(videoFile).build()
+            )
+            if (hasAudioPermission) {
+                pending = pending.withAudioEnabled()
+            }
+            activeRecording = pending.start(ContextCompat.getMainExecutor(context)) { event ->
+                when (event) {
+                    is VideoRecordEvent.Start -> {
+                        isRecording = true
+                    }
+                    is VideoRecordEvent.Finalize -> {
+                        isRecording = false
+                        activeRecording = null
+                        if (event.hasError()) {
+                            Toast.makeText(
+                                context,
+                                I18n.tr("錄影失敗：%s", event.error),
+                                Toast.LENGTH_LONG
+                            ).show()
+                            try { videoFile.delete() } catch (_: Exception) { }
+                        } else if (settings.watermarkEnabled) {
+                            // v4.5.2：錄完把水印燒進影片（後製轉檔），
+                            // 成功才換掉原檔，失敗保留原影片。
+                            Toast.makeText(
+                                context, I18n.tr("水印處理中…"), Toast.LENGTH_SHORT
+                            ).show()
+                            val tempFile = File(
+                                videoFile.parentFile,
+                                videoFile.nameWithoutExtension + "_wm.mp4"
+                            )
+                            VideoWatermark.burnWatermark(
+                                context = context,
+                                input = videoFile,
+                                output = tempFile,
+                                recordedAtMillis = recordedAt,
+                                label = settings.watermarkLabel,
+                                locationLine = if (locationOn && currentLocation != null)
+                                    locationLine() else null,
+                                position = settings.watermarkPosition,
+                                size = settings.watermarkSize,
+                                color = settings.watermarkColor
+                            ) { success ->
+                                if (success) {
+                                    try {
+                                        videoFile.delete()
+                                        tempFile.renameTo(videoFile)
+                                    } catch (_: Exception) {
+                                    }
+                                } else {
+                                    try { tempFile.delete() } catch (_: Exception) { }
+                                }
+                                lastPhoto = videoFile
+                            }
+                        } else {
+                            lastPhoto = videoFile
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Toast.makeText(
+                context, I18n.tr("錄影失敗：%s", e.message), Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    fun switchMode(toVideo: Boolean) {
+        if (videoMode == toVideo) return
+        if (isRecording) {
+            try { activeRecording?.stop() } catch (_: Exception) { }
+        }
+        videoMode = toVideo
+        if (toVideo && !hasAudioPermission) {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -582,7 +855,7 @@ fun CameraScreen(
             )
         ) {
             Text(
-                text = "閃光燈：${flashMode.label}",
+                text = I18n.tr("閃光燈：%s", I18n.tr(flashMode.label)),
                 color = if (flashMode == FlashMode.OFF) Color.DarkGray else overlayAccent
             )
         }
@@ -629,6 +902,48 @@ fun CameraScreen(
     }
 
     @Composable
+    fun ModeToggle(compact: Boolean = false) {
+        // v4.5：拍照／錄影模式切換，錄影中顯示紅點＋計時。
+        Row(
+            modifier = Modifier
+                .background(overlayWhite, RoundedCornerShape(20.dp))
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = { switchMode(false) },
+                modifier = if (compact) Modifier.height(40.dp).width(52.dp) else Modifier,
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+            ) {
+                Text(
+                    text = I18n.tr("拍照"),
+                    color = if (!videoMode) overlayAccent else Color.DarkGray
+                )
+            }
+            TextButton(
+                onClick = { switchMode(true) },
+                modifier = if (compact) Modifier.height(40.dp).width(52.dp) else Modifier,
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+            ) {
+                Text(
+                    text = I18n.tr("錄影"),
+                    color = if (videoMode) Color.Red else Color.DarkGray
+                )
+            }
+            if (isRecording) {
+                Text(
+                    text = String.format(
+                        Locale.US, "● %02d:%02d",
+                        recordSeconds / 60, recordSeconds % 60
+                    ),
+                    color = Color.Red,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
+            }
+        }
+    }
+
+    @Composable
     fun ThumbnailButton(compact: Boolean = false) {
         // 左：上一張照片圓形縮圖（還沒拍過就顯示相簿圖示），點了進相簿
         val thumbSize = if (compact) 48.dp else 64.dp
@@ -644,14 +959,14 @@ fun CameraScreen(
             if (lastPhoto != null) {
                 AsyncImage(
                     model = lastPhoto,
-                    contentDescription = "上一張照片",
+                    contentDescription = I18n.tr("上一張照片"),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
                 Icon(
                     imageVector = Icons.Filled.PhotoLibrary,
-                    contentDescription = "相簿",
+                    contentDescription = I18n.tr("相簿"),
                     tint = overlayDarkText,
                     modifier = Modifier.size(iconSize)
                 )
@@ -673,15 +988,25 @@ fun CameraScreen(
                 .size(buttonSize)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.92f))
-                .clickable { takePhoto() },
+                .clickable { if (videoMode) toggleRecording() else takePhoto() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Filled.PhotoCamera,
-                contentDescription = "拍照",
-                tint = Color.White,
-                modifier = Modifier.size(iconSize)
-            )
+            if (videoMode) {
+                // v4.5 錄影鍵：紅色圓點開始、紅色方塊停止。
+                Box(
+                    modifier = Modifier
+                        .size(iconSize)
+                        .clip(if (isRecording) RoundedCornerShape(6.dp) else CircleShape)
+                        .background(Color.Red)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.PhotoCamera,
+                    contentDescription = I18n.tr("拍照"),
+                    tint = Color.White,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
         }
     }
 
@@ -695,7 +1020,7 @@ fun CameraScreen(
         ) {
             Icon(
                 imageVector = Icons.Filled.PhotoLibrary,
-                contentDescription = "相簿",
+                contentDescription = I18n.tr("相簿"),
                 tint = overlayDarkText,
                 modifier = Modifier.size(iconSize)
             )
@@ -725,10 +1050,12 @@ fun CameraScreen(
             }
         }
         val dateLine = SimpleDateFormat(
-            "yyyy年MM月dd日 EEEE HH:mm:ss", Locale.TRADITIONAL_CHINESE
+            I18n.watermarkDatePattern(), I18n.language.locale
         ).format(Date(now))
-        val lines = if (settings.watermarkLabel.isBlank()) listOf(dateLine)
-        else listOf(dateLine, settings.watermarkLabel)
+        val lines = mutableListOf(dateLine)
+        if (settings.watermarkLabel.isNotBlank()) lines.add(settings.watermarkLabel)
+        // v4.5：定位開啟時預覽水印多一行座標（還沒定位到顯示「定位中…」）。
+        locationLine()?.let { lines.add(it) }
         // 存檔時水印轉幾度，預覽就跟著轉幾度：自動翻轉開著時存檔水印
         // 永遠正向，預覽也不轉；關掉時存檔水印會跟著方向歪，預覽就先
         // 轉給使用者看，存檔後長相跟預覽一致。
@@ -935,7 +1262,7 @@ fun CameraScreen(
                         for (line in lines) {
                             Text(
                                 text = line,
-                                color = Color.Yellow,
+                                color = Color(settings.watermarkColor.argb),
                                 fontSize = textSize,
                                 // v4.1：上下兩行拉近，行高壓到字體的 1.05 倍
                                 // （預設行高比較鬆，兩行之間空一大截）。
@@ -1020,6 +1347,7 @@ fun CameraScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                ModeToggle(compact = true)
                 ZoomButtons(vertical = true, compact = true)
                 ShutterButton(compact = true)
                 ThumbnailButton(compact = true)
@@ -1056,7 +1384,7 @@ fun CameraScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
-                            contentDescription = "設定",
+                            contentDescription = I18n.tr("設定"),
                             tint = overlayDarkText
                         )
                     }
@@ -1070,6 +1398,13 @@ fun CameraScreen(
                 }
                 ZoomButtons(vertical = false)
             }
+            // v4.5：拍照／錄影模式切換（操作列上方置中）
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 112.dp)
+            ) { ModeToggle() }
             // 下方浮動操作列：縮圖／拍照／相簿（半透明白底）
             Row(
                 modifier = Modifier

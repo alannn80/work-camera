@@ -15,8 +15,8 @@ android {
         applicationId = "com.workcamera"
         minSdk = 26
         targetSdk = 34
-        versionCode = 35
-        versionName = "4.4"
+        versionCode = 41
+        versionName = "4.5.5"
     }
 
     // v4.2：固定簽名。之前用臨時測試簽名，每次編譯簽名都可能不一樣，
@@ -117,10 +117,13 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
 
-    implementation("androidx.camera:camera-core:1.3.4")
-    implementation("androidx.camera:camera-camera2:1.3.4")
-    implementation("androidx.camera:camera-lifecycle:1.3.4")
-    implementation("androidx.camera:camera-view:1.3.4")
+    implementation("androidx.camera:camera-core:1.4.2")
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
+    implementation("androidx.camera:camera-video:1.4.2")
+    implementation("androidx.media3:media3-transformer:1.4.1")
+    implementation("androidx.media3:media3-effect:1.4.1")
 
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")

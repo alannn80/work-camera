@@ -60,7 +60,12 @@ object Watermark {
         deviceDegrees: Int = 0,
         // 水印大小檔位（v2.0）：小／中／大，預設中；橫向照片的水印
         // 再小三分之一（見 watermarkTextSize）。
-        watermarkSize: WatermarkSize = WatermarkSize.MEDIUM
+        watermarkSize: WatermarkSize = WatermarkSize.MEDIUM,
+        // v4.5 定位：開啟定位時傳入座標文字（水印多一行）與經緯度（寫 EXIF）。
+        locationLine: String? = null,
+        watermarkColor: WatermarkColor = WatermarkColor.YELLOW,
+        gpsLat: Double? = null,
+        gpsLon: Double? = null
     ): Size? {
         return try {
             val exif = ExifInterface(file)
@@ -89,7 +94,7 @@ object Watermark {
             // 原本就是用 effectiveCropRatio）。
             val cropped = cropCenter(upright, aspectRatio, deviceDegrees)
             if (watermarkEnabled) {
-                drawWatermark(cropped, takenAtMillis, label, position, watermarkSize)
+                drawWatermark(cropped, takenAtMillis, label, position, watermarkSize, locationLine, watermarkColor)
             }
             FileOutputStream(file).use { out ->
                 cropped.compress(Bitmap.CompressFormat.JPEG, 95, out)
@@ -102,6 +107,10 @@ object Watermark {
                     ExifInterface.TAG_ORIENTATION,
                     ExifInterface.ORIENTATION_NORMAL.toString()
                 )
+                // v4.5：定位開啟且有座標時，一併寫入 EXIF GPS。
+                if (gpsLat != null && gpsLon != null) {
+                    outExif.setLatLong(gpsLat, gpsLon)
+                }
                 outExif.saveAttributes()
             } catch (_: Exception) {
                 // 寫不進 EXIF 不影響照片本身，忽略
@@ -200,19 +209,23 @@ object Watermark {
         takenAtMillis: Long,
         label: String,
         position: WatermarkPosition,
-        watermarkSize: WatermarkSize = WatermarkSize.MEDIUM
+        watermarkSize: WatermarkSize = WatermarkSize.MEDIUM,
+        locationLine: String? = null,
+        watermarkColor: WatermarkColor = WatermarkColor.YELLOW
     ) {
         val canvas = Canvas(bitmap)
         val result = bitmap
 
         val dateLine = SimpleDateFormat(
-            "yyyy年MM月dd日 EEEE HH:mm:ss", Locale.TRADITIONAL_CHINESE
+            I18n.watermarkDatePattern(), I18n.language.locale
         ).format(Date(takenAtMillis))
-        val lines = if (label.isBlank()) listOf(dateLine) else listOf(dateLine, label)
+        val lines = mutableListOf(dateLine)
+        if (label.isNotBlank()) lines.add(label)
+        if (!locationLine.isNullOrBlank()) lines.add(locationLine)
 
         val textSize = watermarkTextSize(result.width, result.height, watermarkSize)
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.YELLOW
+            color = watermarkColor.argb
             this.textSize = textSize
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }

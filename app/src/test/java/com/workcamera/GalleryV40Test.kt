@@ -61,17 +61,17 @@ class GalleryV40Test {
         // 返回圖示白色。
         assertTrue(
             "返回圖示必須是白色",
-            src.contains("contentDescription = \"回到相機\"") &&
+            src.contains("contentDescription = I18n.tr(\"回到相機\")") &&
                 src.contains("tint = Color.White")
         )
         // 「相簿」標題與「已選 N 張」白色。
         assertTrue(
             "相簿標題必須是白色",
-            src.contains("text = \"相簿\"") && src.contains("color = Color.White")
+            src.contains("text = I18n.tr(\"相簿\")") && src.contains("color = Color.White")
         )
         assertTrue(
             "已選張數必須是白色",
-            src.contains("text = \"已選 \${selected.size} 張\"")
+            src.contains("text = I18n.tr(\"已選 %s 張\", selected.size)")
         )
         // 取消／多選文字鈕白色（兩處 textButtonColors）。
         val textBtnWhiteCount =
@@ -83,7 +83,7 @@ class GalleryV40Test {
         // 張數說明與空相簿提示淺灰。
         assertTrue(
             "空相簿提示必須是淺灰",
-            src.contains("Text(\"還沒有照片，回到相機拍一張吧\", color = Color.LightGray)")
+            src.contains("Text(I18n.tr(\"還沒有照片，回到相機拍一張吧\"), color = Color.LightGray)")
         )
         assertTrue(
             "張數說明必須是淺灰",
@@ -100,10 +100,10 @@ class GalleryV40Test {
     @Test
     fun versionIs44() {
         val gradle = read("build.gradle.kts")
-        assertTrue("versionCode 必須是 35", gradle.contains("versionCode = 35"))
+        assertTrue("versionCode 必須是 41", gradle.contains("versionCode = 41"))
         assertTrue(
-            "versionName 必須是 4.4",
-            gradle.contains("versionName = \"4.4\"")
+            "versionName 必須是 4.5.5",
+            gradle.contains("versionName = \"4.5.5\"")
         )
     }
 }

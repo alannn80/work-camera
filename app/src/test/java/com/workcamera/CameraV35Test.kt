@@ -78,7 +78,7 @@ class CameraV35Test {
         assertTrue(
             "takePicture 同步拋錯時必須放開拍照鍵",
             camera.contains("isCapturing = false") &&
-                camera.contains("Toast.makeText(context, \"拍照失敗")
+                camera.contains("Toast.makeText(") && camera.contains("拍照失敗")
         )
     }
 

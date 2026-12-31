@@ -10,7 +10,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-data class Photo(val file: File, val timestampMillis: Long)
+data class Photo(val file: File, val timestampMillis: Long) {
+    /** v4.5：影片跟照片存在同一個 App 內部相簿，用副檔名區分。 */
+    val isVideo: Boolean get() = file.name.endsWith(".mp4", ignoreCase = true)
+}
 
 /**
  * 照片只存在 App 內部儲存 filesDir/photos/。
@@ -25,7 +28,10 @@ object PhotoStore {
 
     fun listPhotos(context: Context): List<Photo> {
         val dir = photosDir(context)
-        return dir.listFiles { f -> f.isFile && f.name.endsWith(".jpg", ignoreCase = true) }
+        return dir.listFiles { f ->
+            f.isFile && (f.name.endsWith(".jpg", ignoreCase = true) ||
+                f.name.endsWith(".mp4", ignoreCase = true))
+        }
             ?.map { Photo(it, it.lastModified()) }
             ?.sortedByDescending { it.timestampMillis }
             ?: emptyList()
@@ -34,6 +40,12 @@ object PhotoStore {
     fun newPhotoFile(context: Context): File {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.getDefault()).format(Date())
         return File(photosDir(context), "IMG_$stamp.jpg")
+    }
+
+    /** v4.5：新影片檔（跟照片同一個內部目錄）。 */
+    fun newVideoFile(context: Context): File {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.getDefault()).format(Date())
+        return File(photosDir(context), "VID_$stamp.mp4")
     }
 
     fun deletePhoto(photo: Photo): Boolean = photo.file.delete()
@@ -49,13 +61,21 @@ object PhotoStore {
      */
     fun saveToPhoneAlbum(context: Context, photo: Photo): Boolean {
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, photo.file.name)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/工作相機")
-            put(MediaStore.Images.Media.DATE_TAKEN, photo.timestampMillis)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, photo.file.name)
+            put(
+                MediaStore.MediaColumns.MIME_TYPE,
+                if (photo.isVideo) "video/mp4" else "image/jpeg"
+            )
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                (if (photo.isVideo) Environment.DIRECTORY_MOVIES
+                else Environment.DIRECTORY_PICTURES) + "/工作相機"
+            )
+            put(MediaStore.MediaColumns.DATE_TAKEN, photo.timestampMillis)
         }
         val uri = context.contentResolver.insert(
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+            if (photo.isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
         ) ?: return false
         return try {
             context.contentResolver.openOutputStream(uri)?.use { out ->

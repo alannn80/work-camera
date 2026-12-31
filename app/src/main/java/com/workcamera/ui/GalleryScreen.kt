@@ -2,7 +2,12 @@ package com.workcamera.ui
 
 import android.content.res.Configuration
 import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.util.LruCache
 import android.widget.Toast
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -48,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,12 +63,23 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.workcamera.AppSettings
+import com.workcamera.I18n
 import com.workcamera.Photo
 import com.workcamera.PhotoStore
+import com.workcamera.ThumbStore
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -71,6 +88,9 @@ import java.util.Locale
 @Composable
 fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
     val context = LocalContext.current
+    // v4.5.3：保留天數決定每張照片的刪除時間（拍攝時間＋保留天數），
+    // 0＝不刪除就不顯示。
+    val retentionDays = remember { AppSettings(context).retentionDays }
     // v3.6：相簿網格直向改 4 欄（原本 3 欄）、橫向維持 5 欄。
     // 橫向畫面比較寬，網格 5 欄才不會每張圖被拉得太寬。
     val isLandscape =
@@ -105,11 +125,11 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                 }
         )
         val share = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            type = "image/*"
+            type = "*/*"
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(share, "分享照片到 LINE"))
+        context.startActivity(Intent.createChooser(share, I18n.tr("分享照片到 LINE")))
         exitSelection()
     }
 
@@ -119,16 +139,16 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
         if (selected.isEmpty()) return
         val targets = photos.filter { selected.contains(it.file.absolutePath) }
         val count = PhotoStore.saveToPhoneAlbum(context, targets)
-        Toast.makeText(context, "已存到手機相簿 $count 張", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, I18n.tr("已存到手機相簿 %s 張", count), Toast.LENGTH_SHORT).show()
         exitSelection()
     }
 
     // v2.9：單張存到手機相簿（大圖對話框用），同上走 MediaStore。
     fun saveSingleToPhoneAlbum(photo: Photo) {
         if (PhotoStore.saveToPhoneAlbum(context, photo)) {
-            Toast.makeText(context, "已存到手機相簿", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, I18n.tr("已存到手機相簿"), Toast.LENGTH_SHORT).show()
         } else {
-            Toast.makeText(context, "儲存到手機相簿失敗", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, I18n.tr("儲存到手機相簿失敗"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -140,7 +160,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
         for (photo in photos.filter { selected.contains(it.file.absolutePath) }) {
             if (PhotoStore.deletePhoto(photo)) count++
         }
-        Toast.makeText(context, "已刪除 $count 張", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, I18n.tr("已刪除 %s 張", count), Toast.LENGTH_SHORT).show()
         exitSelection()
         refresh()
     }
@@ -164,9 +184,9 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("還沒有照片，回到相機拍一張吧", color = Color.LightGray)
+                Text(I18n.tr("還沒有照片，回到相機拍一張吧"), color = Color.LightGray)
                 Spacer(modifier = Modifier.height(16.dp))
-                Button(onClick = onBackToCamera) { Text("回到相機") }
+                Button(onClick = onBackToCamera) { Text(I18n.tr("回到相機")) }
             }
         }
         return
@@ -194,12 +214,12 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
             IconButton(onClick = onBackToCamera) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "回到相機",
+                    contentDescription = I18n.tr("回到相機"),
                     tint = Color.White
                 )
             }
             Text(
-                text = "相簿",
+                text = I18n.tr("相簿"),
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White
             )
@@ -218,7 +238,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "已選 ${selected.size} 張",
+                        text = I18n.tr("已選 %s 張", selected.size),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White
                     )
@@ -229,7 +249,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                             contentColor = Color.White
                         )
                     ) {
-                        Text("取消")
+                        Text(I18n.tr("取消"))
                     }
                 }
                 Row(
@@ -243,7 +263,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                     ) {
                         Icon(Icons.Filled.Share, contentDescription = null)
-                        Text("分享")
+                        Text(I18n.tr("分享"))
                     }
                     // v2.9 多選存到手機相簿：選中的幾張各存一份到手機相簿。
                     Button(
@@ -253,7 +273,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                     ) {
                         Icon(Icons.Filled.Save, contentDescription = null)
-                        Text("存到手機相簿")
+                        Text(I18n.tr("存到手機相簿"))
                     }
                     // v2.1 多選刪除：點了先跳確認對話框（跟單張刪除一樣），
                     // 確認後才刪。
@@ -269,7 +289,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                         )
                     ) {
                         Icon(Icons.Filled.Delete, contentDescription = null)
-                        Text("刪除")
+                        Text(I18n.tr("刪除"))
                     }
                 }
             }
@@ -281,7 +301,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "共 ${photos.size} 張照片（只存在這個 App 裡，不會出現在手機相簿）",
+                    text = I18n.tr("共 %s 張照片（只存在這個 App 裡，不會出現在手機相簿）", photos.size),
                     modifier = Modifier.weight(1f),
                     color = Color.LightGray
                 )
@@ -291,7 +311,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                         contentColor = Color.White
                     )
                 ) {
-                    Text("多選")
+                    Text(I18n.tr("多選"))
                 }
             }
         }
@@ -341,15 +361,86 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                             }
                         )
                 ) {
-                    AsyncImage(
-                        model = photo.file,
-                        contentDescription = "照片",
-                        // v3.0：縮圖置中裁切填滿方格（ContentScale.Crop），不留白。
-                        // 之前用預設 Fit 按原始比例顯示，橫向照片上下留白、
-                        // 直向照片左右留白，格子看起來還是很空。
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    // v4.5.5：縮圖走小圖檔快取（ThumbStore），
+                    // 沒有快取才在背景生成，滑動只讀小圖。
+                    val thumbState = produceState<File?>(
+                        initialValue = ThumbStore.thumbFile(context, photo)
+                            .takeIf { it.exists() && it.length() > 0 },
+                        photo.file.absolutePath, photo.file.lastModified()
+                    ) {
+                        if (value == null) {
+                            value = withContext(Dispatchers.IO) {
+                                ThumbStore.ensureThumb(context, photo)
+                            }
+                        }
+                    }
+                    val thumb = thumbState.value
+                    if (thumb != null) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(thumb)
+                                .size(360)
+                                .crossfade(false)
+                                .build(),
+                            contentDescription = I18n.tr(
+                                if (photo.isVideo) "影片" else "照片"
+                            ),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.DarkGray)
+                        )
+                    }
+                    if (photo.isVideo) {
+                        Text(
+                            text = "▶",
+                            color = Color.White,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(4.dp)
+                                .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (retentionDays > 0) {
+                        // v4.5.3：格子右上角白色字顯示自動刪除倒數。
+                        val deleteAt = photo.timestampMillis +
+                            retentionDays * 24L * 60 * 60 * 1000
+                        val remainMs = deleteAt - System.currentTimeMillis()
+                        val countdown = when {
+                            remainMs <= 0 -> I18n.tr("即將刪除")
+                            remainMs >= 24L * 60 * 60 * 1000 -> I18n.tr(
+                                "剩 %s天%s時",
+                                remainMs / (24L * 60 * 60 * 1000),
+                                (remainMs / (60L * 60 * 1000)) % 24
+                            )
+                            remainMs >= 60L * 60 * 1000 -> I18n.tr(
+                                "剩 %s時%s分",
+                                remainMs / (60L * 60 * 1000),
+                                (remainMs / (60L * 1000)) % 60
+                            )
+                            else -> I18n.tr(
+                                "剩 %s分",
+                                (remainMs / (60L * 1000)).coerceAtLeast(1)
+                            )
+                        }
+                        Text(
+                            text = countdown,
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(2.dp)
+                                .background(
+                                    Color.Black.copy(alpha = 0.6f), CircleShape
+                                )
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
                     if (isSelected) {
                         Box(
                             modifier = Modifier
@@ -358,7 +449,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                         )
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = "已選取",
+                            contentDescription = I18n.tr("已選取"),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
@@ -401,7 +492,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                             IconButton(onClick = { viewing = null }) {
                                 Icon(
                                     Icons.Filled.Close,
-                                    contentDescription = "關閉",
+                                    contentDescription = I18n.tr("關閉"),
                                     tint = Color.White
                                 )
                             }
@@ -413,11 +504,27 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                                 .weight(1f)
                         ) { page ->
                             val pagePhoto = photos[page]
-                            AsyncImage(
-                                model = pagePhoto.file,
-                                contentDescription = "照片大圖",
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            if (pagePhoto.isVideo) {
+                                // v4.5：影片直接在 App 裡播放（VideoView＋控制列）。
+                                AndroidView(
+                                    factory = { ctx ->
+                                        VideoView(ctx).apply {
+                                            setVideoPath(pagePhoto.file.absolutePath)
+                                            val controller = MediaController(ctx)
+                                            controller.setAnchorView(this)
+                                            setMediaController(controller)
+                                            setOnPreparedListener { it.start() }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = pagePhoto.file,
+                                    contentDescription = I18n.tr("照片大圖"),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
                         Text(
                             text = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault())
@@ -425,6 +532,20 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                             color = Color.White,
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
+                        if (retentionDays > 0) {
+                            val deleteAt = currentPhoto.timestampMillis +
+                                retentionDays * 24L * 60 * 60 * 1000
+                            Text(
+                                text = I18n.tr(
+                                    "將於 %s 刪除",
+                                    SimpleDateFormat(
+                                        "yyyy/MM/dd HH:mm", Locale.getDefault()
+                                    ).format(Date(deleteAt))
+                                ),
+                                color = Color.White,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly
@@ -436,20 +557,20 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                                     currentPhoto.file
                                 )
                                 val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = "image/jpeg"
+                                    type = if (currentPhoto.isVideo) "video/mp4" else "image/jpeg"
                                     putExtra(Intent.EXTRA_STREAM, uri)
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                                 context.startActivity(
-                                    Intent.createChooser(share, "分享照片到 LINE")
+                                    Intent.createChooser(share, I18n.tr("分享照片到 LINE"))
                                 )
                             }) {
                                 Icon(Icons.Filled.Share, contentDescription = null)
-                                Text("分享")
+                                Text(I18n.tr("分享"))
                             }
                             Button(onClick = { deleting = currentPhoto }) {
                                 Icon(Icons.Filled.Delete, contentDescription = null)
-                                Text("刪除")
+                                Text(I18n.tr("刪除"))
                             }
                         }
                         // v2.9 單張存到手機相簿：整行一顆按鈕，不跟分享／刪除擠同一行。
@@ -460,7 +581,7 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
                                 .padding(top = 8.dp)
                         ) {
                             Icon(Icons.Filled.Save, contentDescription = null)
-                            Text("儲存到手機相簿")
+                            Text(I18n.tr("儲存到手機相簿"))
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                     }
@@ -472,20 +593,20 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
     deleting?.let { photo ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("刪除這張照片？") },
-            text = { Text("刪除後無法復原。") },
+            title = { Text(I18n.tr("刪除這張照片？")) },
+            text = { Text(I18n.tr("刪除後無法復原。")) },
             confirmButton = {
                 TextButton(onClick = {
                     if (PhotoStore.deletePhoto(photo)) {
-                        Toast.makeText(context, "已刪除", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, I18n.tr("已刪除"), Toast.LENGTH_SHORT).show()
                     }
                     deleting = null
                     viewing = null
                     refresh()
-                }) { Text("刪除") }
+                }) { Text(I18n.tr("刪除")) }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = null }) { Text("取消") }
+                TextButton(onClick = { deleting = null }) { Text(I18n.tr("取消")) }
             }
         )
     }
@@ -494,17 +615,19 @@ fun GalleryScreen(onBackToCamera: () -> Unit = {}) {
     if (confirmDeleteSelected) {
         AlertDialog(
             onDismissRequest = { confirmDeleteSelected = false },
-            title = { Text("刪除選取的照片？") },
-            text = { Text("將刪除已選的 ${selected.size} 張照片，刪除後無法復原。") },
+            title = { Text(I18n.tr("刪除選取的照片？")) },
+            text = { Text(I18n.tr("將刪除已選的 %s 張照片，刪除後無法復原。", selected.size)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDeleteSelected = false
                     deleteSelected()
-                }) { Text("刪除") }
+                }) { Text(I18n.tr("刪除")) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDeleteSelected = false }) { Text("取消") }
+                TextButton(onClick = { confirmDeleteSelected = false }) { Text(I18n.tr("取消")) }
             }
         )
     }
 }
+
+/** v4.5：取影片第一幀當縮圖，失敗回 null。 */
