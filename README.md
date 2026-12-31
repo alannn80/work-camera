@@ -3,9 +3,10 @@
 工作拍照專用的 Android 相機 App。照片只存在 App 內部，不會出現在手機相簿；可以設定自動刪除天數，拍完的照片到期自動消失。
 
 <p align="center">
-  <img src="docs/promo-1-camera.jpg" width="260" alt="相機畫面">
-  <img src="docs/promo-2-settings.jpg" width="260" alt="設定畫面">
-  <img src="docs/promo-3-album.jpg" width="260" alt="相簿畫面">
+  <img src="docs/promo-1-camera.jpg" width="210" alt="相機畫面">
+  <img src="docs/promo-2-video.jpg" width="210" alt="錄影畫面">
+  <img src="docs/promo-3-album.jpg" width="210" alt="相簿畫面">
+  <img src="docs/promo-4-settings.jpg" width="210" alt="設定畫面">
 </p>
 
 ## 功能
